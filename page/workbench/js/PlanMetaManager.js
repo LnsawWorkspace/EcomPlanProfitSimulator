@@ -6,6 +6,8 @@ import { Entity_PlanMeta } from '../../../domain/Entity_PlanMeta.js';
 import { Entity_PlanParams } from '../../../domain/plan/Entity_PlanParams.js';
 import { Repository_PlanMeta } from '../../../repository/Repository_PlanMeta.js';
 import { Repository_PlanParams } from '../../../repository/Repository_PlanParams.js';
+import { SimulationCore } from '../../../service/SimulationCore.js';
+import { buildPlanSummary, normalizePlanSummary } from '../../../infrastructure/utils/PlanSummary.js';
 
 class PlanMetaManager {
 	// 使用ES2025私有字段
@@ -23,13 +25,16 @@ class PlanMetaManager {
 	#removePlanId = null;
 	#searchKeyword = '';
 	#selectedPlanIds = new Set();
+	#batchBarBound = false;
+	#selectionMode = false;
+	#minSummaryPlans = 2;
 	#selectionKey = '';
 
 	/**
 	 * 构造函数
 	 * @param {Object} options - 配置选项
 	 * @param {Object} options.elements - DOM元素引用映射
-	 * @param {Object} options.modals - Bootstrap模态框实例映射
+	 * @param {Object} options.modals - 模态框实例映射
 	 * @param {Object} options.callbacks - 回调函数映射
 	 */
 	constructor({ elements = {}, modals = {}, workbenchData = {}, callbacks = {}, showToast = {} }) {
@@ -85,6 +90,8 @@ class PlanMetaManager {
 				this.#allPlans = plans;
 				// 渲染
 				this.#filterAndRenderGroups();
+				// 没有摘要的方案（老数据/刚复制）后台补算，不阻塞渲染
+				this.#backfillSummaries(plans);
 			}
 			return plans;
 		} catch (error) {
@@ -94,6 +101,75 @@ class PlanMetaManager {
 		}
 	}
 
+	// 为没有摘要的方案后台补算（老数据/刚复制），不阻塞界面
+	#backfillSummaries(plans) {
+		const pending = (plans || []).filter((plan) => !normalizePlanSummary(plan.summary));
+		if (pending.length === 0) return;
+		const core = new SimulationCore();
+		pending.forEach(async (plan) => {
+			try {
+				const params = await this.#Repository_PlanParams.getPlanParamsById(plan.id);
+				if (!params) return;
+				const summary = buildPlanSummary(core.runSimulation(params));
+				plan.summary = summary;
+				await this.#Repository_PlanMeta.savePlanMeta(plan);
+				this.#updateCardSummary(plan.id, summary);
+			} catch (error) {
+				console.warn("计算方案摘要失败", plan.name, error);
+			}
+		});
+	}
+
+	// 摘要算完后就地更新卡片数字
+	#updateCardSummary(planId, summary) {
+		const card = this.#elements.planContent?.querySelector(`.plan-item[data-plan-id="${planId}"]`);
+		const normalized = normalizePlanSummary(summary);
+		if (!card || !normalized) return;
+		const profitEl = card.querySelector('.plan-card-profit');
+		if (profitEl && normalized.profit !== null) {
+			profitEl.textContent = this.#formatCompactMoney(normalized.profit);
+			profitEl.classList.remove('is-empty');
+			profitEl.classList.toggle('is-negative', normalized.profit < 0);
+		}
+		const rateEl = card.querySelector('.plan-card-profit-rate');
+		if (rateEl) rateEl.textContent = normalized.profitRate === null ? '—' : this.#formatPercent(normalized.profitRate);
+		const adEl = card.querySelector('.plan-card-ad-rate');
+		if (adEl) adEl.textContent = normalized.adReturnRate === null ? '—' : this.#formatPercent(normalized.adReturnRate);
+	}
+
+	// 金额压缩：1 万～1 亿用「万」，1 亿以上用「亿」，尾数最多两位小数
+	#formatCompactMoney(value) {
+		if (value === null || value === undefined || !Number.isFinite(Number(value))) return '待计算';
+		const num = Number(value);
+		const abs = Math.abs(num);
+		const trim = (n) => n.toFixed(2).replace(/\.?0+$/, '');
+		let body;
+		if (abs >= 1e8) {
+			body = trim(abs / 1e8) + '亿';
+		} else if (abs >= 1e4) {
+			let wan = trim(abs / 1e4);
+			// 四舍五入到 10000 万时进位成亿
+			if (Number(wan) >= 10000) {
+				body = trim(abs / 1e8) + '亿';
+			} else {
+				body = wan + '万';
+			}
+		} else {
+			body = abs.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
+		}
+		return (num < 0 ? '-¥' : '¥') + body;
+	}
+	#formatPercent(value) {
+		if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+		return (Number(value) * 100).toFixed(2) + '%';
+	}
+
+	#formatUpdatedAt(value) {
+		const raw = String(value || '');
+		const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+		if (match) return `${match[2]}-${match[3]} ${match[4]}:${match[5]}`;
+		return raw;
+	}
 	#filterAndRenderGroups() {
 		// 根据搜索关键词过滤
 		let filteredPlanMeta = [...this.#allPlans];
@@ -125,40 +201,55 @@ class PlanMetaManager {
 
 		// 清空列表
 		planContent.innerHTML = '';
+		if (filteredPlanMeta.length === 0) {
+			planContent.innerHTML = this.#searchKeyword
+				? '<div class="plan-empty"><div class="plan-empty-title">没有找到匹配的方案</div><div class="plan-empty-desc">换个关键词试试，或清空搜索</div></div>'
+				: '<div class="plan-empty"><div class="plan-empty-title">还没有方案</div><div class="plan-empty-desc">点右上角「新建方案」创建第一个推演方案</div></div>';
+			return;
+		}
 
 		filteredPlanMeta.forEach(plan => {
+			const summary = normalizePlanSummary(plan.summary);
+			const summaryProfit = summary && summary.profit !== null ? summary.profit : null;
+			const summaryProfitText = summaryProfit === null ? '待计算' : this.#formatCompactMoney(summaryProfit);
+			const summaryProfitRate = summary && summary.profitRate !== null ? summary.profitRate : null;
+			const summaryAdRate = summary && summary.adReturnRate !== null ? summary.adReturnRate : null;
 			// 创建方案卡片元素
 			const planItem = document.createElement('div');
 			planItem.className = 'plan-item';
 			planItem.dataset.planId = plan.id;
 			planItem.innerHTML = `
 			<div class="plan-item-header">
-				<label class="plan-select-label me-2 mb-0" title="勾选后可查看汇总报告">
-					<input type="checkbox" class="form-check-input plan-select-checkbox" data-plan-id="${plan.id}" ${this.#selectedPlanIds.has(plan.id) ? 'checked' : ''}>
+				<label class="plan-select-label" title="勾选后可查看汇总报告">
+					<input type="checkbox" class="ui-checkbox plan-select-checkbox" data-plan-id="${plan.id}" ${this.#selectedPlanIds.has(plan.id) ? 'checked' : ''}>
 				</label>
 				<h3 class="plan-item-name">${plan.name}</h3>
 			</div>
-			<div class="plan-item-updatedat">
-				更新时间：${plan.updatedAt}
-			</div>
 			<p class="plan-item-description">${plan.description}</p>
-
-			<div class="plan-item-actions">
-				<button class="plan-action-btn plan-copy-btn" title="复制方案">
-					<i class="bi bi-copy"></i>
-				</button>
-				<button class="plan-action-btn plan-view-btn" title="查看报告">
-					<i class="bi bi-file-earmark-bar-graph"></i>
-				</button>
-				<button class="plan-action-btn plan-to-params-btn" title="调整方案">
-					<i class="bi bi-sliders"></i>
-				</button>
-				<button class="plan-action-btn plan-edit-btn" title="修改基本信息">
-					<i class="bi bi-pencil-square"></i>
-				</button>
-				<button class="plan-action-btn plan-delete-btn" title="删除方案">
-					<i class="bi bi-trash"></i>
-				</button>
+			<div class="plan-card-metrics">
+				<div class="plan-card-metric">
+					<span class="plan-card-metric-label">利润</span>
+					<span class="plan-card-metric-value plan-card-profit ${summaryProfit === null ? 'is-empty' : ''} ${summaryProfit !== null && summaryProfit < 0 ? 'is-negative' : ''}">${summaryProfitText}</span>
+				</div>
+				<div class="plan-card-metric">
+					<span class="plan-card-metric-label">利润率</span>
+					<span class="plan-card-metric-value plan-card-profit-rate">${summaryProfitRate === null ? '—' : this.#formatPercent(summaryProfitRate)}</span>
+				</div>
+				<div class="plan-card-metric">
+					<span class="plan-card-metric-label">推广回报率</span>
+					<span class="plan-card-metric-value plan-card-ad-rate">${summaryAdRate === null ? '—' : this.#formatPercent(summaryAdRate)}</span>
+				</div>
+			</div>
+			<div class="plan-item-foot">
+				<span class="plan-item-updatedat">${this.#formatUpdatedAt(plan.updatedAt)} 更新</span>
+				<div class="plan-item-actions">
+					<button type="button" class="plan-action-text plan-view-btn">查看报告</button>
+					<button type="button" class="plan-action-text plan-to-params-btn">调整方案</button>
+					<span class="plan-action-sep"></span>
+					<button type="button" class="plan-action-text plan-copy-btn">复制</button>
+					<button type="button" class="plan-action-text plan-edit-btn">编辑</button>
+					<button type="button" class="plan-action-text plan-delete-btn is-danger">删除</button>
+				</div>
 			</div>
 			`;
 			planContent.appendChild(planItem);
@@ -198,34 +289,63 @@ class PlanMetaManager {
 	}
 
 	#bindBatchBar() {
-		const selectAll = document.getElementById('plan-select-all');
-		const summaryBtn = document.getElementById('plan-summary-btn');
-		if (selectAll && !selectAll.dataset.bound) {
-			selectAll.dataset.bound = '1';
-			selectAll.addEventListener('change', (event) => {
-				document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => {
-					checkbox.checked = event.target.checked;
-					this.#onPlanSelected(checkbox.dataset.planId, event.target.checked);
-				});
+		if (this.#batchBarBound) return;
+		this.#batchBarBound = true;
+
+		// 全选（文档级委托，列表重渲染不丢）
+		document.addEventListener('change', (event) => {
+			const target = event.target;
+			if (!target || target.id !== 'plan-select-all') return;
+			const checked = target.checked;
+			document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => {
+				checkbox.checked = checked;
+				this.#onPlanSelected(checkbox.dataset.planId, checked);
 			});
-		}
-		if (summaryBtn && !summaryBtn.dataset.bound) {
-			summaryBtn.dataset.bound = '1';
-			summaryBtn.addEventListener('click', () => this.#openPlanSummary());
-		}
-		const clearBtn = document.getElementById('plan-clear-selection-btn');
-		if (clearBtn && !clearBtn.dataset.bound) {
-			clearBtn.dataset.bound = '1';
-			clearBtn.addEventListener('click', () => {
-				this.#selectedPlanIds.clear();
-				this.#savePlanSelection();
-				document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => { checkbox.checked = false; });
-				this.#updateBatchBar();
-			});
-		}
+		});
+
+		// 进入/退出选择模式、查看汇总
+		document.addEventListener('click', (event) => {
+			const action = event.target && event.target.closest
+				? event.target.closest('#plan-select-mode-btn, #plan-exit-selection-btn, #plan-summary-btn')
+				: null;
+			if (!action) return;
+			if (action.id === 'plan-select-mode-btn') this.#enterSelectionMode();
+			else if (action.id === 'plan-exit-selection-btn') this.#exitSelectionMode();
+			else if (action.id === 'plan-summary-btn') this.#openPlanSummary();
+		});
+
+		// Esc 退出选择模式
+		document.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && this.#selectionMode) {
+				event.preventDefault();
+				this.#exitSelectionMode();
+			}
+		});
+
 		this.#updateBatchBar();
 	}
 
+	#enterSelectionMode() {
+		this.#selectionMode = true;
+		document.body.classList.add('is-selection-mode');
+		document.querySelector('.plan-toolbar-normal')?.setAttribute('hidden', '');
+		document.querySelector('.plan-toolbar-selection')?.removeAttribute('hidden');
+		this.#selectedPlanIds.clear();
+		this.#savePlanSelection();
+		document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => { checkbox.checked = false; });
+		this.#updateBatchBar();
+	}
+
+	#exitSelectionMode() {
+		this.#selectionMode = false;
+		document.body.classList.remove('is-selection-mode');
+		document.querySelector('.plan-toolbar-normal')?.removeAttribute('hidden');
+		document.querySelector('.plan-toolbar-selection')?.setAttribute('hidden', '');
+		this.#selectedPlanIds.clear();
+		this.#savePlanSelection();
+		document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => { checkbox.checked = false; });
+		this.#updateBatchBar();
+	}
 	#onPlanSelected(planId, checked) {
 		if (!planId) return;
 		if (checked) this.#selectedPlanIds.add(planId);
@@ -239,10 +359,14 @@ class PlanMetaManager {
 		const summaryBtn = document.getElementById('plan-summary-btn');
 		const selectAll = document.getElementById('plan-select-all');
 		const count = this.#selectedPlanIds.size;
-		if (hint) hint.textContent = `已选 ${count} 个方案（可跨方案组，不跨数据空间）`;
-		const clearHintBtn = document.getElementById('plan-clear-selection-btn');
-		if (clearHintBtn) clearHintBtn.classList.toggle('d-none', count === 0);
-		if (summaryBtn) summaryBtn.disabled = count === 0;
+		const canSummary = count >= this.#minSummaryPlans;
+		if (hint) hint.textContent = canSummary
+			? `已选 ${count} 个方案`
+			: `已选 ${count} 个方案 · 至少选 ${this.#minSummaryPlans} 个可汇总`;
+		if (summaryBtn) {
+			summaryBtn.disabled = !canSummary;
+			summaryBtn.title = canSummary ? '' : `至少选择 ${this.#minSummaryPlans} 个方案才能查看汇总报告`;
+		}
 		if (selectAll) {
 			const boxes = [...document.querySelectorAll('.plan-select-checkbox')];
 			const checkedCount = boxes.filter((box) => box.checked).length;
@@ -250,11 +374,10 @@ class PlanMetaManager {
 			selectAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
 		}
 	}
-
 	#openPlanSummary() {
 		const workspaceId = this.#workbenchData.currentWorkspace?.id;
 		if (!workspaceId) { this.#showToast.error('未找到当前数据空间'); return; }
-		if (this.#selectedPlanIds.size === 0) { this.#showToast.info('先勾选要汇总的方案'); return; }
+		if (this.#selectedPlanIds.size < this.#minSummaryPlans) { this.#showToast.info(`至少选择 ${this.#minSummaryPlans} 个方案才能汇总`); return; }
 		const planIds = [...this.#selectedPlanIds].join(',');
 		window.open(`/page/planReport/planReportSummary.html?workspaceId=${encodeURIComponent(workspaceId)}&planIds=${encodeURIComponent(planIds)}`, '_blank');
 	}
@@ -458,18 +581,34 @@ class PlanMetaManager {
 
 		// 读取现有方案元数据
 		const existingPlanMeta = await this.#Repository_PlanMeta.getPlanMetaById(plan.id);
-		// 创建一个新的方案元数据对象
+		// 生成不重复的副本名称：原名 - 副本 / 原名 - 副本 2 ...
+		const baseName = existingPlanMeta.name.replace(/ - 副本( \d+)?$/, '');
+		const siblings = await this.#Repository_PlanMeta.getPlanMetasByGroupId(existingPlanMeta.groupId);
+		const usedNames = new Set(siblings.map((item) => item.name));
+		let copyName = baseName + ' - 副本';
+		let copyIndex = 2;
+		while (usedNames.has(copyName)) {
+			copyName = baseName + ' - 副本 ' + copyIndex;
+			copyIndex += 1;
+		}
+		// 创建一个新的方案元数据对象（摘要一并复制，保证卡片立即有数字）
 		const newPlanMeta = new Entity_PlanMeta({
 			id: crypto.randomUUID(),
 			groupId: existingPlanMeta.groupId,
-			name: existingPlanMeta.name + ' - 复制' + Date.now(),
+			name: copyName,
 			description: existingPlanMeta.description,
-			enabled: existingPlanMeta.enabled
+			enabled: existingPlanMeta.enabled,
+			summary: existingPlanMeta.summary ?? null
 		});
 		// 保存新的方案元数据
 		await this.#Repository_PlanMeta.savePlanMeta(newPlanMeta);
-		// 读取现有方案数据
+		// 读取现有方案数据（没有参数时只复制元数据）
 		const existingPlanParam = await this.#Repository_PlanParams.getPlanParamsById(plan.id);
+		if (!existingPlanParam) {
+			await this.loadPlanMetasByGroup();
+			this.#showToast.success('方案复制成功（原方案还没有参数）');
+			return;
+		}
 		// 创建一个新的方案数据对象
 		const newPlanParam = new Entity_PlanParams({
 			id: newPlanMeta.id, // 使用新的方案元数据ID

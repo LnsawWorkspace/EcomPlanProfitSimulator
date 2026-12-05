@@ -12,7 +12,7 @@ class PlanGroupManager {
 	#Repository_PlanGroup;
 	// DOM元素引用映射
 	#elements = {};
-	// Bootstrap模态框实例映射
+	// 模态框实例映射
 	#modals = {};
 	// 工作台数据对象
 	#workbenchData = {};
@@ -40,7 +40,7 @@ class PlanGroupManager {
 	 * 构造函数
 	 * @param {Object} options - 配置选项
 	 * @param {Object} options.elements - DOM元素引用映射
-	 * @param {Object} options.modals - Bootstrap模态框实例映射
+	 * @param {Object} options.modals - 模态框实例映射
 	 * @param {Object} options.callbacks - 回调函数映射
 	 */
 	constructor({ elements = {}, modals = {}, workbenchData = {}, callbacks = {}, showToast = {} }) {
@@ -118,8 +118,8 @@ class PlanGroupManager {
 		const paginationEl = this.#elements.groupPagination;
 		if (paginationEl) {
 			paginationEl.addEventListener('click', (e) => {
-				if (e.target.closest('button.page-link') && !e.target.closest('li').classList.contains('disabled')) {
-					const pageNum = parseInt(e.target.closest('button.page-link').dataset.page);
+				if (e.target.closest('button.ui-page-link') && !e.target.closest('li').classList.contains('disabled')) {
+					const pageNum = parseInt(e.target.closest('button.ui-page-link').dataset.page);
 					if (!isNaN(pageNum)) {
 						this.#currentPage = pageNum;
 						this.#filterAndRenderGroups();
@@ -252,25 +252,10 @@ class PlanGroupManager {
 			);
 		}
 
-		// 计算总数和总页数
+		// 不再分页：全量渲染，由左侧列表自己滚动
 		this.#totalGroups = filteredGroups.length;
-		const totalPages = Math.ceil(this.#totalGroups / this.#pageSize);
-
-		// 确保当前页码有效
-		if (this.#currentPage > totalPages && totalPages > 0) {
-			this.#currentPage = totalPages;
-		}
-
-		// 分页
-		const startIndex = (this.#currentPage - 1) * this.#pageSize;
-		const endIndex = startIndex + this.#pageSize;
-		const pagedGroups = filteredGroups.slice(startIndex, endIndex);
-
-		// 渲染列表
-		this.#renderGroupsList(pagedGroups);
-
-		// 更新分页信息
-		this.#updatePagination(totalPages);
+		this.#renderGroupsList(filteredGroups);
+		this.#updatePagination(1);
 	}
 
 	/**
@@ -307,12 +292,12 @@ class PlanGroupManager {
 		// 更新上一页和下一页按钮状态
 		if (prevBtn) {
 			prevBtn.classList.toggle('disabled', this.#currentPage <= 1);
-			prevBtn.closest('.page-item').classList.toggle('disabled', this.#currentPage <= 1);
+			prevBtn.closest('.ui-page').classList.toggle('disabled', this.#currentPage <= 1);
 		}
 
 		if (nextBtn) {
 			nextBtn.classList.toggle('disabled', this.#currentPage >= totalPages || totalPages === 0);
-			nextBtn.closest('.page-item').classList.toggle('disabled', this.#currentPage >= totalPages || totalPages === 0);
+			nextBtn.closest('.ui-page').classList.toggle('disabled', this.#currentPage >= totalPages || totalPages === 0);
 		}
 
 		// 生成页码按钮
@@ -323,7 +308,7 @@ class PlanGroupManager {
 	 * 生成页码按钮
 	 */
 	#generatePageButtons(totalPages) {
-		const paginationList = this.#elements.groupPagination.querySelector('.pagination');
+		const paginationList = this.#elements.groupPagination.querySelector('.ui-pagination');
 		if (!paginationList) return;
 
 		// 保存上一页和下一页按钮
@@ -347,15 +332,15 @@ class PlanGroupManager {
 		if (startPage > 1) {
 			// 添加第一页
 			const firstPageLi = document.createElement('li');
-			firstPageLi.className = 'page-item';
-			firstPageLi.innerHTML = `<button class="page-link" data-page="1">1</button>`;
+			firstPageLi.className = 'ui-page';
+			firstPageLi.innerHTML = `<button class="ui-page-link" data-page="1">1</button>`;
 			paginationList.appendChild(firstPageLi);
 
 			// 添加省略号
 			if (startPage > 2) {
 				const ellipsisLi = document.createElement('li');
-				ellipsisLi.className = 'page-item disabled';
-				ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+				ellipsisLi.className = 'ui-page disabled';
+				ellipsisLi.innerHTML = `<span class="ui-page-link">...</span>`;
 				paginationList.appendChild(ellipsisLi);
 			}
 		}
@@ -363,7 +348,7 @@ class PlanGroupManager {
 		for (let i = startPage; i <= endPage; i++) {
 			const pageLi = document.createElement('li');
 			pageLi.className = `page-item ${i === this.#currentPage ? 'active' : ''}`;
-			pageLi.innerHTML = `<button class="page-link" data-page="${i}">${i}</button>`;
+			pageLi.innerHTML = `<button class="ui-page-link" data-page="${i}">${i}</button>`;
 			paginationList.appendChild(pageLi);
 		}
 
@@ -372,15 +357,15 @@ class PlanGroupManager {
 			// 添加省略号
 			if (endPage < totalPages - 1) {
 				const ellipsisLi = document.createElement('li');
-				ellipsisLi.className = 'page-item disabled';
-				ellipsisLi.innerHTML = `<span class="page-link">...</span>`;
+				ellipsisLi.className = 'ui-page disabled';
+				ellipsisLi.innerHTML = `<span class="ui-page-link">...</span>`;
 				paginationList.appendChild(ellipsisLi);
 			}
 
 			// 添加最后一页
 			const lastPageLi = document.createElement('li');
-			lastPageLi.className = 'page-item';
-			lastPageLi.innerHTML = `<button class="page-link" data-page="${totalPages}">${totalPages}</button>`;
+			lastPageLi.className = 'ui-page';
+			lastPageLi.innerHTML = `<button class="ui-page-link" data-page="${totalPages}">${totalPages}</button>`;
 			paginationList.appendChild(lastPageLi);
 		}
 
@@ -402,18 +387,18 @@ class PlanGroupManager {
 		// 如果没有方案组，显示空状态
 		if (groups.length === 0) {
 			const emptyState = document.createElement('div');
-			emptyState.className = 'text-center py-4 text-muted';
+			emptyState.className = 'u-text-center u-py-4 u-muted';
 
 			// 根据是否有搜索关键词显示不同的空状态信息
 			if (this.#searchKeyword) {
 				emptyState.innerHTML = `
-          <i class="bi bi-search display-3 mb-2"></i>
+          <i class="bi bi-search u-display u-mb-2"></i>
           <p>没有找到匹配的方案组</p>
-          <p class="text-sm">请尝试其他关键词</p>
+          <p class="u-text-sm">请尝试其他关键词</p>
         `;
 			} else {
 				emptyState.innerHTML = `
-          <i class="bi bi-folder2-open display-3 mb-2"></i>
+          <i class="bi bi-folder2-open u-display u-mb-2"></i>
           <p>暂无方案组，请点击"新建"按钮创建</p>
         `;
 			}
@@ -425,8 +410,18 @@ class PlanGroupManager {
 		// 渲染每个方案组
 		for (const group of groups) {
 			const groupItem = document.createElement('div');
-			groupItem.className = "group-item bg-gradient-to-r"
+			groupItem.className = "group-item "
 			groupItem.dataset.groupId = group.id;
+
+			// 键盘可达（HIG：支持多种输入方式）
+			groupItem.tabIndex = 0;
+			groupItem.setAttribute('role', 'button');
+			groupItem.addEventListener('keydown', (event) => {
+				if (event.key === 'Enter' || event.key === ' ') {
+					event.preventDefault();
+					this.#activeGroup(group.id);
+				}
+			});
 
 			// 添加点击事件
 			groupItem.addEventListener('click', () => this.#activeGroup(group.id));
@@ -434,7 +429,7 @@ class PlanGroupManager {
 			// 设置内容
 			groupItem.innerHTML = `
               <h5 title="${group.name}">${group.name}</h5>
-                <div class="group-meta d-flex flex-column align-items-end">
+                <div class="group-meta u-flex u-column u-items-end">
                     <span class="group-content-plan-count"><i class="bi bi-file-earmark-text"></i>
                         <span class="group-content-plan-count-num">${group.planCount.value}</span>个方案
                     </span>
@@ -447,6 +442,10 @@ class PlanGroupManager {
 
 		// 缓存所有方案组项
 		this.#elements.groupItem = Array.from(document.querySelectorAll('.group-item'));
+		// 过滤/搜索重渲染后，保持当前选中组的高亮
+		if (this.#workbenchData.currentPlanGroup) {
+			this.#updatecurrentPlanGroupDataAndStytle();
+		}
 	}
 
 	/**
@@ -466,6 +465,8 @@ class PlanGroupManager {
 				this.#renderGroupDetail();
 				// 触发选择回调
 				this.#callbacks.onActived?.();
+			// 切换方案组时右栏回到顶部
+			document.querySelector('.wb-main')?.scrollTo({ top: 0 });
 				// 更新当前方案组的样式和数据。
 				this.#updatecurrentPlanGroupDataAndStytle(group);
 			}
@@ -490,6 +491,7 @@ class PlanGroupManager {
 		let currentPlanGroupItem = this.#elements.groupItem.find(item => item.dataset.groupId === this.#workbenchData.currentPlanGroup.id);
 		if (currentPlanGroupItem) {
 			currentPlanGroupItem.classList.add('group-active');
+			currentPlanGroupItem.scrollIntoView({ block: 'nearest' });
 		}
 
 	}
@@ -508,7 +510,7 @@ class PlanGroupManager {
 		// 清空方案列表
 		if (this.#elements.plansContainer) {
 			this.#elements.plansContainer.innerHTML = `
-        <div class="text-center py-5 text-muted">
+        <div class="u-text-center u-py-5 u-muted">
           <p>该方案组暂无方案</p>
         </div>
       `;

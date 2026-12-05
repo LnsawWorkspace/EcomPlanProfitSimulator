@@ -1,0 +1,6 @@
+# 本地 HTTPS 自签名证书（仅本机开发，不提交）
+certs/
+
+# 依赖/临时文件
+node_modules/
+.playwright-mcp/

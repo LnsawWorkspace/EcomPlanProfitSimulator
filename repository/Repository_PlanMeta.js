@@ -101,6 +101,7 @@ export class Repository_PlanMeta {
 			name: data.name,
 			description: data.description,
 			enabled: data.enabled,
+			summary: data.summary ?? null,
 			createdAt: data.createdAt,
 			updatedAt: data.updatedAt
 		});
@@ -127,6 +128,7 @@ export class Repository_PlanMeta {
 			name: data.name,
 			description: data.description,
 			enabled: data.enabled,
+			summary: data.summary ?? null,
 			createdAt: data.createdAt,
 			updatedAt: data.updatedAt
 		}));

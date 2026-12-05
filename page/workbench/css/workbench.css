@@ -65,7 +65,7 @@ header .h1 {
   justify-content: center;
 }
 
-.header-actions .btn {
+.header-actions .ui-btn {
   height: 2rem;
   font-size: 0.875rem;
   border-radius: 0.5rem;

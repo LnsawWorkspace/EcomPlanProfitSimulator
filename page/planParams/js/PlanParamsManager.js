@@ -10,6 +10,8 @@ import { Model_PlanParams_Expense_Fixed } from '../../../domain/plan/Model_PlanP
 import { Model_PlanParams_Advertising } from '../../../domain/plan/Model_PlanParams_Advertising.js';
 
 import { Entity_PlanParams } from '../../../domain/plan/Entity_PlanParams.js';
+import { SimulationCore } from '../../../service/SimulationCore.js';
+import { buildPlanSummary } from '../../../infrastructure/utils/PlanSummary.js';
 import { Repository_Workspace } from '../../../repository/Repository_Workspace.js';
 import { Repository_PlanGroup } from '../../../repository/Repository_PlanGroup.js';
 import { Repository_PlanMeta } from '../../../repository/Repository_PlanMeta.js';
@@ -32,6 +34,8 @@ class PlanParamsManager {
     #workspace = undefined;
     #planGroup = undefined;
     #planMeta = undefined;
+    #previewTimer = null;
+    #lastSavedAt = null;
     /**
      * 构造函数
      */
@@ -81,18 +85,105 @@ class PlanParamsManager {
         return s;
     }
 
+    // 标题区吸顶：滚动后压缩成一条，保留方案名上下文
+    #initStickyHead() {
+        let compact = false;
+        const apply = (next) => {
+            if (next === compact) return;
+            compact = next;
+            document.body.classList.toggle("pp-head-compact", compact);
+        };
+        const onScroll = () => {
+            const y = window.scrollY;
+            // 迟滞区间：收紧用 96，恢复用 40，避免在阈值附近来回触发
+            if (!compact && y > 96) apply(true);
+            else if (compact && y < 40) apply(false);
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        onScroll();
+    }
+    // 数字输入：最多两位小数，输入时就拦截多余位数；失焦只补零、不四舍五入
+    #initDecimalFormatting() {
+        const decimalsOf = (input) => {
+            const step = Number(input.step);
+            return Number(input.dataset.decimals ?? (step > 0 && step < 1 ? 2 : 0));
+        };
+        const sanitize = (input) => {
+            if (!input || input.value === "") return;
+            const decimals = decimalsOf(input);
+            let value = input.value.replace(/[^\d.]/g, "");
+            if (decimals === 0) {
+                value = value.replace(/\./g, "");
+            } else {
+                const parts = value.split(".");
+                value = parts[0] + (parts.length > 1 ? "." + parts.slice(1).join("").slice(0, decimals) : "");
+            }
+            if (value !== input.value) input.value = value;
+        };
+        const pad = (input) => {
+            if (!input || input.value === "") return;
+            const decimals = decimalsOf(input);
+            if (!decimals) return;
+            const parts = input.value.split(".");
+            const integer = parts[0] || "0";
+            const fraction = (parts[1] || "").padEnd(decimals, "0").slice(0, decimals);
+            const next = integer + "." + fraction;
+            if (next !== input.value) input.value = next;
+        };
+        document.querySelectorAll('input[type="number"]').forEach(pad);
+
+        // 输入时拦截：整数不允许小数点，小数最多两位
+        document.addEventListener("keydown", (event) => {
+            const input = event.target;
+            if (!input?.matches?.('input[type="number"]')) return;
+            if (["e", "E", "+", "-"].includes(event.key)) { event.preventDefault(); return; }
+            const decimals = decimalsOf(input);
+            if (event.key === ".") {
+                if (decimals === 0 || input.value.includes(".")) event.preventDefault();
+                return;
+            }
+            if (/^\d$/.test(event.key)) {
+                const parts = input.value.split(".");
+                if (decimals > 0 && parts.length > 1 && parts[1].length >= decimals) event.preventDefault();
+            }
+        }, true);
+
+        // 粘贴/自动填充兜底：截断到允许的小数位
+        document.addEventListener("input", (event) => {
+            if (event.target?.matches?.('input[type="number"]')) sanitize(event.target);
+        }, true);
+
+        // 失焦补零，不做四舍五入
+        document.addEventListener("blur", (event) => {
+            if (event.target?.matches?.('input[type="number"]')) pad(event.target);
+        }, true);
+    }
+    // 修正历史遗留的错误 label for，保证点击标签能聚焦对应输入框
+    #fixLabelAssociations() {
+        document.querySelectorAll('label[for]').forEach((label) => {
+            if (document.getElementById(label.htmlFor)) return;
+            const field = label.parentElement?.querySelector('input:not([type="radio"]):not([type="checkbox"]), select, textarea');
+            if (field?.id) label.htmlFor = field.id;
+        });
+    }
+
     async initialize() {
         console.log("%c PlanParamsManager初始化开始 ", "color: green; font-weight: bold;", performance.now());
         this.#initializeElements();
+        this.#fixLabelAssociations();
         console.log("%c 元素初始化完成 ", "color: green; font-weight: bold;", performance.now());
         this.#initializeModals();
         console.log("%c 模态框初始化完成 ", "color: green; font-weight: bold;", performance.now());
         this.#initializeEventListeners();
         console.log("%c 事件监听初始化完成 ", "color: green; font-weight: bold;", performance.now());
         await this.#initPlanParams();
+        this.#initDecimalFormatting();
+        this.#ensureTableEmptyStates();
+        this.#initLiveSummary();
+        this.#initStepNav();
+        this.#initStickyHead();
         console.log("%c PlanParamsManager初始化完成 ", "color: green; font-weight: bold;", performance.now());
 
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el))
 
         const navigationEntry = performance.getEntriesByType('navigation')[0];
         console.log('导航开始时间:', navigationEntry.startTime);
@@ -132,10 +223,10 @@ class PlanParamsManager {
         }
     }
     /**
-     * 初始化Bootstrap模态框
+     * 初始化模态框
      */
     #initializeModals() {
-        // 使用Bootstrap 5的Modal类初始化所有模态框
+        // 初始化所有模态框（原生实现）
         const modalIds = [
             'paramsModal_Goods',
             'paramsModal_Gift',
@@ -147,9 +238,9 @@ class PlanParamsManager {
         for (const id of modalIds) {
             const element = document.getElementById(id);
             if (element) {
-                this.#modals[id] = new bootstrap.Modal(element);
+                this.#modals[id] = ui.modal(element);
 
-                element.addEventListener('hide.bs.modal', () => {
+                element.addEventListener('hide.ui.modal', () => {
                     //清理焦点
                     document.activeElement.blur();
 
@@ -160,12 +251,12 @@ class PlanParamsManager {
                     this.Expense_Fixed.editingRow = null;
                 });
 
-                element.addEventListener('hidden.bs.modal', () => {
+                element.addEventListener('hidden.ui.modal', () => {
                     //重置表单
                     element.querySelector('form').reset();
                 });
 
-                element.addEventListener('shown.bs.modal', () => {
+                element.addEventListener('shown.ui.modal', () => {
                     //聚焦第一个输入框
                     const firstInput = element.querySelector('form input, form select, form textarea');
                     if (firstInput) {
@@ -272,10 +363,16 @@ class PlanParamsManager {
                     //加载方案数据的逻辑
                     await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id)
                         .then((planParams) => {
-                            // 修改 .main-title 下的H1的内容
+                            // 更新页面标题与面包屑
                             const titleElement = document.querySelector('.main-title');
                             if (titleElement) {
-                                titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
+                                titleElement.textContent = `${this.#workspace.name} → ${this.#planGroup.name}`;
+                            }
+                            const pageTitle = document.getElementById('pp-title');
+                            if (pageTitle) pageTitle.textContent = this.#planMeta.name;
+                            const crumbs = document.getElementById('pp-crumbs');
+                            if (crumbs) {
+                                crumbs.textContent = `${this.#workspace.name} / ${this.#planGroup.name} / ${this.#planMeta.name}`;
                             }
                             if (planParams) {
                                 this.#loadPlanParams(planParams);
@@ -310,6 +407,9 @@ class PlanParamsManager {
             try {
                 await this.#repositoryPlanParams.savePlanParams(paramsData);
                 this.#showToast.success('方案参数保存成功！', 3000);
+                await this.#updatePlanSummary(paramsData);
+                this.#lastSavedAt = new Date();
+                this.#schedulePreview(0);
                 try { window.ecomplanDebug?.publish({ data: paramsData.toSerializable() }); } catch (e) { }
                 return true;
             } catch (saveError) {
@@ -318,11 +418,173 @@ class PlanParamsManager {
             }
 
         } catch (error) {
-
+            console.error("保存参数失败:", error && error.message ? error.message : error);
         }
     }
 
-    #getParams() {
+    /**
+     * 左侧步骤导航：从分区标题生成 01–07，滚动高亮。
+     */
+    #initStepNav() {
+        const list = document.getElementById("pp-steps");
+        const cards = [...document.querySelectorAll(".pp-form .params-card")];
+        if (!list || cards.length === 0) return;
+        list.innerHTML = "";
+        cards.forEach((card, index) => {
+            const title = card.querySelector(".card-title")?.textContent.trim() || `第 ${index + 1} 步`;
+            const id = `pp-sec-${index + 1}`;
+            card.id = id;
+            const li = document.createElement("li");
+            li.innerHTML = `<a href="#${id}"><span class="n">${String(index + 1).padStart(2, "0")}</span><span class="t"></span></a>`;
+            li.querySelector(".t").textContent = title;
+            li.querySelector("a").addEventListener("click", (event) => {
+                event.preventDefault();
+                card.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+            list.appendChild(li);
+        });
+
+        const items = [...list.children];
+        const setActive = (index) => items.forEach((li, i) => li.classList.toggle("active", i === index));
+        setActive(0);
+        if (!("IntersectionObserver" in window)) return;
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                const index = cards.indexOf(entry.target);
+                if (index >= 0) setActive(index);
+            });
+        }, { rootMargin: "-96px 0px -55% 0px", threshold: 0 });
+        cards.forEach((card) => observer.observe(card));
+    }
+    /**
+     * 实时结论：监听表单/表格变化，用 SimulationCore 即时计算（不落库、不写摘要）。
+     */
+    #initLiveSummary() {
+        const root = document.querySelector("main.params-container");
+        if (!root) return;
+        const update = () => this.#schedulePreview();
+        root.addEventListener("input", update);
+        root.addEventListener("change", update);
+
+        // 表格行由按钮增删，监听容器变化
+        const containers = ["goodsContainer", "giftContainer", "expensePerOrderContainer", "expenseMNPerOrderContainer", "expenseFixedContainer"];
+        containers.forEach((key) => {
+            const el = this.#elements[key];
+            if (el) new MutationObserver(() => { this.#ensureTableEmptyStates(); update(); }).observe(el, { childList: true });
+        });
+        this.#schedulePreview(0);
+    }
+
+    // 空表时给出一行提示，避免只剩表头
+    #ensureTableEmptyStates() {
+        const tables = [
+            [this.#elements.goodsContainer, '还没有商品，点右上角「新增商品」添加'],
+            [this.#elements.giftContainer, '还没有赠品，点右上角「新增赠品」添加'],
+            [this.#elements.expensePerOrderContainer, '还没有每单支出，点右上角「新增支出」添加'],
+            [this.#elements.expenseMNPerOrderContainer, '还没有部分订单支出，点右上角「新增支出」添加'],
+            [this.#elements.expenseFixedContainer, '还没有固定支出，点右上角「新增支出」添加'],
+        ];
+        tables.forEach(([tbody, text]) => {
+            if (!tbody) return;
+            const dataRows = [...tbody.querySelectorAll('tr')].filter((tr) => !tr.classList.contains('table-empty-row'));
+            const placeholder = tbody.querySelector('.table-empty-row');
+            if (dataRows.length === 0) {
+                if (!placeholder) {
+                    const table = tbody.closest('table');
+                    const cols = table?.tHead?.rows?.[0]?.cells.length || 1;
+                    const tr = document.createElement('tr');
+                    tr.className = 'table-empty-row';
+                    const td = document.createElement('td');
+                    td.colSpan = cols;
+                    td.textContent = text;
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                }
+            } else if (placeholder) {
+                placeholder.remove();
+            }
+        });
+    }
+
+    #schedulePreview(delay = 250) {
+        clearTimeout(this.#previewTimer);
+        this.#previewTimer = setTimeout(() => this.#updatePreview(), delay);
+    }
+
+    #updatePreview() {
+        const ids = ["pp-summary-profit", "pp-summary-cost-profit-rate", "pp-summary-profit-rate", "pp-summary-ad-return-rate", "pp-summary-revenue", "pp-summary-total-cost"];
+        const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+        const compactMoney = (value) => {
+            if (value === null || value === undefined) return "—";
+            const num = Number(value);
+            const abs = Math.abs(num);
+            const fixed = (n) => n.toFixed(2);
+            let body;
+            if (abs >= 1e8) body = fixed(abs / 1e8) + "亿";
+            else if (abs >= 1e4) {
+                const wan = fixed(abs / 1e4);
+                body = Number(wan) >= 10000 ? fixed(abs / 1e8) + "亿" : wan + "万";
+            } else body = abs.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return (num < 0 ? "-¥" : "¥") + body;
+        };
+        const pct = (value) => value === null ? "—" : (Number(value) * 100).toFixed(2) + "%";
+        const block = this.#getPreviewBlockReason();
+        if (block) {
+            ids.forEach((id) => setText(id, "—"));
+            setText("pp-summary-profit", "待计算");
+            document.getElementById("pp-summary-profit")?.classList.remove("is-negative");
+            setText("pp-summary-status", `下一步 · ${block}`);
+            return;
+        }
+        try {
+            const entity = this.#getParams(true);
+            const report = new SimulationCore().runSimulation(entity);
+            const summary = buildPlanSummary(report);
+            const profitEl = document.getElementById("pp-summary-profit");
+            setText("pp-summary-profit", compactMoney(summary.profit));
+            if (profitEl) profitEl.classList.toggle("is-negative", summary.profit !== null && Number(summary.profit) < 0);
+            setText("pp-summary-cost-profit-rate", pct(summary.costProfitRate));
+            setText("pp-summary-profit-rate", pct(summary.profitRate));
+            setText("pp-summary-ad-return-rate", pct(summary.adReturnRate));
+            setText("pp-summary-revenue", compactMoney(summary.revenue));
+            setText("pp-summary-total-cost", compactMoney(summary.totalCost));
+            setText("pp-summary-status", this.#lastSavedAt ? "已保存 · 预览实时更新" : "实时预览 · 未保存");
+        } catch (error) {
+            console.debug("实时预览计算失败:", error && error.message ? error.message : error);
+            ids.forEach((id) => setText(id, "—"));
+            setText("pp-summary-profit", "待计算");
+            document.getElementById("pp-summary-profit")?.classList.remove("is-negative");
+            setText("pp-summary-status", error && error.message ? `待完善 · ${error.message}` : "待完善 · 请检查输入");
+        }
+    }
+
+    // 预览前先检查必填项，给出下一步提示
+    #getPreviewBlockReason() {
+        const price = Number(document.getElementById("sale_price")?.value);
+        if (!price || price <= 0) return "填写售价";
+        const quantity = Number(document.getElementById("sale_Number")?.value);
+        if (!quantity || !Number.isInteger(quantity) || quantity <= 0) return "填写目标单量";
+        const rows = [...(this.#elements.goodsContainer?.querySelectorAll("tr") || [])].filter((tr) => !tr.classList.contains("table-empty-row"));
+        if (rows.length === 0) return "添加商品信息";
+        return "";
+    }
+    /**
+     * 保存参数后，把计算结果的摘要写进方案元数据，供工作台直接展示。
+     * 失败不影响参数保存本身。
+     */
+    async #updatePlanSummary(paramsData) {
+        try {
+            if (!this.#planMeta || !this.#repositoryPlanMeta) return;
+            const report = new SimulationCore().runSimulation(paramsData);
+            this.#planMeta.summary = buildPlanSummary(report);
+            await this.#repositoryPlanMeta.savePlanMeta(this.#planMeta);
+        } catch (error) {
+            console.warn('更新方案摘要失败（不影响参数保存）', error);
+        }
+    }
+
+    #getParams(silent = false) {
         try {
             const entity = new Entity_PlanParams({ id: this.#planMeta.id || crypto.randomUUID() });
             entity.modelPlanParamsSale = this.GetParams.getParams_Sale();
@@ -336,7 +598,7 @@ class PlanParamsManager {
             entity.modelPlanParamsExpenseFixed = this.GetParams.getParams_Expense_Fixed(this);
             return entity;
         } catch (error) {
-            this.#showToast.error(`错误：${error.message}`, 5000);
+            if (!silent) this.#showToast.error(`错误：${error.message}`, 5000);
             throw error;
         }
     }
@@ -345,25 +607,25 @@ class PlanParamsManager {
 
         // 填充销售参数
         if (planParams.modelPlanParamsSale) {
-            document.getElementById("sale_price").value = planParams.modelPlanParamsSale.salePrice.toFixed();
+            document.getElementById("sale_price").value = Number(planParams.modelPlanParamsSale.salePrice).toFixed(2);
             document.getElementById("sale_method_cost").checked = (planParams.modelPlanParamsSale.method === "cost");
             document.getElementById("sale_method_fair").checked = (planParams.modelPlanParamsSale.method === "fair");
             document.getElementById("sale_Number").value = planParams.modelPlanParamsSale.payOrderQuantity.toString();
         }
         // 填充退款参数
         if (planParams.modelPlanParamsRefund) {
-            document.getElementById("refund_bef_per").value = planParams.modelPlanParamsRefund.refundBefPer.times(100).toString();
-            document.getElementById("refund_ing_per").value = planParams.modelPlanParamsRefund.refundIngPer.times(100).toString();
-            document.getElementById("refund_aft_per").value = planParams.modelPlanParamsRefund.refundAftPer.times(100).toString();
+            document.getElementById("refund_bef_per").value = Number(planParams.modelPlanParamsRefund.refundBefPer.times(100)).toFixed(2);
+            document.getElementById("refund_ing_per").value = Number(planParams.modelPlanParamsRefund.refundIngPer.times(100)).toFixed(2);
+            document.getElementById("refund_aft_per").value = Number(planParams.modelPlanParamsRefund.refundAftPer.times(100)).toFixed(2);
         }
         // 填充广告参数
         if (planParams.modelPlanParamsAdvertising) {
             document.getElementById("advertising_name").value = planParams.modelPlanParamsAdvertising.name;
-            document.getElementById("advertising_roi").value = planParams.modelPlanParamsAdvertising.roi.toString();
-            document.getElementById("advertising_rate").value = planParams.modelPlanParamsAdvertising.inputRate.times(100).toString();
-            document.getElementById("advertising_refund_bef_rec").value = planParams.modelPlanParamsAdvertising.refundBefRec.times(100).toString();
-            document.getElementById("advertising_refund_ing_rec").value = planParams.modelPlanParamsAdvertising.refundIngRec.times(100).toString();
-            document.getElementById("advertising_refund_aft_rec").value = planParams.modelPlanParamsAdvertising.refundAftRec.times(100).toString();
+            document.getElementById("advertising_roi").value = Number(planParams.modelPlanParamsAdvertising.roi).toFixed(2);
+            document.getElementById("advertising_rate").value = Number(planParams.modelPlanParamsAdvertising.inputRate.times(100)).toFixed(2);
+            document.getElementById("advertising_refund_bef_rec").value = Number(planParams.modelPlanParamsAdvertising.refundBefRec.times(100)).toFixed(2);
+            document.getElementById("advertising_refund_ing_rec").value = Number(planParams.modelPlanParamsAdvertising.refundIngRec.times(100)).toFixed(2);
+            document.getElementById("advertising_refund_aft_rec").value = Number(planParams.modelPlanParamsAdvertising.refundAftRec.times(100)).toFixed(2);
         }
 
         // 填充物资参数（传入当前实例作为 owner，以便 loadParams 能使用类方法）
@@ -762,25 +1024,25 @@ class PlanParamsManager {
                 this.goodsCounter++;
                 //构建一行tr
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${this.goodsCounter}</th>
+                //<th scope="row" class="u-text-start">${this.goodsCounter}</th>
                 newRow.innerHTML =
                     `
-                            <td class="fw-semibold item-name">${商品名称}</td>
-                            <td class="text-end">${商品数量}</td>
-                            <td class="text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(4)}</td>
-                            <td class="text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(4)}</td>
-                            <td class="text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(4)}</td>
-                            <td class="text-end">${进项税率}</td>
-                            <td class="text-end">${销项税率}</td>
-                            <td class="text-end">${售前回收}</td>
-                            <td class="text-end">${售中回收}</td>
-                            <td class="text-end">${售后回收}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary modify">
+                            <td class="u-semibold item-name">${商品名称}</td>
+                            <td class="u-text-end">${商品数量}</td>
+                            <td class="u-text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${进项税率}</td>
+                            <td class="u-text-end">${销项税率}</td>
+                            <td class="u-text-end">${售前回收}</td>
+                            <td class="u-text-end">${售中回收}</td>
+                            <td class="u-text-end">${售后回收}</td>
+                            <td class="u-text-center">
+                                <div class="ui-btn-group ui-btn-group-sm">
+                                    <button class="ui-btn ui-btn-outline-primary modify">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger remove">
+                                    <button class="ui-btn ui-btn-outline-danger remove">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -804,9 +1066,9 @@ class PlanParamsManager {
                 const cells = this.editingRow.querySelectorAll('td');
                 cells[0].textContent = 商品名称;
                 cells[1].textContent = 商品数量;
-                cells[2].textContent = 含税成本.options.prefix + 含税成本.toLocaleFixed(4);
-                cells[3].textContent = 不含税成本.options.prefix + 不含税成本.toLocaleFixed(4);
-                cells[4].textContent = 公允价值.options.prefix + 公允价值.toLocaleFixed(4);
+                cells[2].textContent = 含税成本.options.prefix + 含税成本.toLocaleFixed(2);
+                cells[3].textContent = 不含税成本.options.prefix + 不含税成本.toLocaleFixed(2);
+                cells[4].textContent = 公允价值.options.prefix + 公允价值.toLocaleFixed(2);
                 cells[5].textContent = 进项税率;
                 cells[6].textContent = 销项税率;
                 cells[7].textContent = 售前回收;
@@ -880,22 +1142,22 @@ class PlanParamsManager {
                 const refundAftRec = (item.refundAftRec.toPercentString(2) ?? '');
 
                 const newRow = document.createElement('tr');
-                // <th scope="row" class="text-start">${index + 1}</th>
+                // <th scope="row" class="u-text-start">${index + 1}</th>
                 newRow.innerHTML = `
-                        <td class="fw-semibold item-name">${name}</td>
-                        <td class="text-end">${quantity}</td>
-                        <td class="text-end">${valueIncTax}</td>
-                        <td class="text-end">${valueExcTax}</td>
-                        <td class="text-end">${fairValue}</td>
-                        <td class="text-end">${inputRate}</td>
-                        <td class="text-end">${outputRate}</td>
-                        <td class="text-end">${refundBefRec}</td>
-                        <td class="text-end">${refundIngRec}</td>
-                        <td class="text-end">${refundAftRec}</td>
-                    <td class="text-center">
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-outline-danger remove"><i class="bi bi-trash"></i></button>
+                        <td class="u-semibold item-name">${name}</td>
+                        <td class="u-text-end">${quantity}</td>
+                        <td class="u-text-end">${valueIncTax}</td>
+                        <td class="u-text-end">${valueExcTax}</td>
+                        <td class="u-text-end">${fairValue}</td>
+                        <td class="u-text-end">${inputRate}</td>
+                        <td class="u-text-end">${outputRate}</td>
+                        <td class="u-text-end">${refundBefRec}</td>
+                        <td class="u-text-end">${refundIngRec}</td>
+                        <td class="u-text-end">${refundAftRec}</td>
+                    <td class="u-text-center">
+                        <div class="ui-btn-group ui-btn-group-sm">
+                            <button class="ui-btn ui-btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
+                            <button class="ui-btn ui-btn-outline-danger remove"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 `;
@@ -949,7 +1211,7 @@ class PlanParamsManager {
             let 售后回收 = that.pctFmt(rawRefundAft);
             let 科目类型 = rawSubjectType;
 
-            const subjectColor = 科目类型 === "视同销售" ? 'text-danger' : 'text-success';
+            const subjectColor = 科目类型 === "视同销售" ? 'u-danger' : 'u-success';
 
             let 采购金额 = new Money(rawPurchaseAmount || 0, 4);
             let 采购数量 = new Integer(rawPurchaseQuantity || 0, 4);
@@ -966,26 +1228,26 @@ class PlanParamsManager {
                 this.giftCounter++;
                 //构建一行tr
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${this.giftCounter}</th>
+                //<th scope="row" class="u-text-start">${this.giftCounter}</th>
                 newRow.innerHTML =
                     `
-                            <td class="fw-semibold item-name">${礼品名称}</td>
-                            <td class="text-end">${礼品数量}</td>
-                            <td class="text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(4)}</td>
-                            <td class="text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(4)}</td>
-                            <td class="text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(4)}</td>
-                            <td class="text-end">${进项税率}</td>
-                            <td class="text-end">${销项税率}</td>
-                            <td class="text-end">${售前回收}</td>
-                            <td class="text-end">${售中回收}</td>
-                            <td class="text-end">${售后回收}</td>
-                            <td class="text-end fw-semibold ${subjectColor}">${科目类型}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary modify">
+                            <td class="u-semibold item-name">${礼品名称}</td>
+                            <td class="u-text-end">${礼品数量}</td>
+                            <td class="u-text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(2)}</td>
+                            <td class="u-text-end">${进项税率}</td>
+                            <td class="u-text-end">${销项税率}</td>
+                            <td class="u-text-end">${售前回收}</td>
+                            <td class="u-text-end">${售中回收}</td>
+                            <td class="u-text-end">${售后回收}</td>
+                            <td class="u-text-end u-semibold ${subjectColor}">${科目类型}</td>
+                            <td class="u-text-center">
+                                <div class="ui-btn-group ui-btn-group-sm">
+                                    <button class="ui-btn ui-btn-outline-primary modify">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger remove">
+                                    <button class="ui-btn ui-btn-outline-danger remove">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -1009,9 +1271,9 @@ class PlanParamsManager {
                 const cells = this.editingRow.querySelectorAll('td');
                 cells[0].textContent = 礼品名称;
                 cells[1].textContent = 礼品数量;
-                cells[2].textContent = 含税成本.options.prefix + 含税成本.toLocaleFixed(4);
-                cells[3].textContent = 不含税成本.options.prefix + 不含税成本.toLocaleFixed(4);
-                cells[4].textContent = 公允价值.options.prefix + 公允价值.toLocaleFixed(4);
+                cells[2].textContent = 含税成本.options.prefix + 含税成本.toLocaleFixed(2);
+                cells[3].textContent = 不含税成本.options.prefix + 不含税成本.toLocaleFixed(2);
+                cells[4].textContent = 公允价值.options.prefix + 公允价值.toLocaleFixed(2);
                 cells[5].textContent = 进项税率;
                 cells[6].textContent = 销项税率;
                 cells[7].textContent = 售前回收;
@@ -1019,11 +1281,11 @@ class PlanParamsManager {
                 cells[9].textContent = 售后回收;
                 cells[10].textContent = 科目类型;
                 if (科目类型 === "视同销售") {
-                    cells[10].classList.remove('text-success');
-                    cells[10].classList.add('text-danger');
+                    cells[10].classList.remove('u-success');
+                    cells[10].classList.add('u-danger');
                 } else {
-                    cells[10].classList.remove('text-danger');
-                    cells[10].classList.add('text-success');
+                    cells[10].classList.remove('u-danger');
+                    cells[10].classList.add('u-success');
                 }
             }
 
@@ -1091,26 +1353,26 @@ class PlanParamsManager {
                 const refundAftRec = (item.refundAftRec.toPercentString(2) ?? '');
                 const subjectType = item.subjectType || '销售费用';
 
-                const subjectColor = subjectType === "视同销售" ? 'text-danger' : 'text-success';
+                const subjectColor = subjectType === "视同销售" ? 'u-danger' : 'u-success';
 
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${index + 1}</th>
+                //<th scope="row" class="u-text-start">${index + 1}</th>
                 newRow.innerHTML = `
-                        <td class="fw-semibold item-name">${name}</td>
-                        <td class="text-end">${quantity}</td>
-                        <td class="text-end">${valueIncTax}</td>
-                        <td class="text-end">${valueExcTax}</td>
-                        <td class="text-end">${fairValue}</td>
-                        <td class="text-end">${inputRate}</td>
-                        <td class="text-end">${outputRate}</td>
-                        <td class="text-end">${refundBefRec}</td>
-                        <td class="text-end">${refundIngRec}</td>
-                        <td class="text-end">${refundAftRec}</td>
-                        <td class="text-end fw-semibold ${subjectColor}">${subjectType}</td>
-                    <td class="text-center">
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-outline-danger remove"><i class="bi bi-trash"></i></button>
+                        <td class="u-semibold item-name">${name}</td>
+                        <td class="u-text-end">${quantity}</td>
+                        <td class="u-text-end">${valueIncTax}</td>
+                        <td class="u-text-end">${valueExcTax}</td>
+                        <td class="u-text-end">${fairValue}</td>
+                        <td class="u-text-end">${inputRate}</td>
+                        <td class="u-text-end">${outputRate}</td>
+                        <td class="u-text-end">${refundBefRec}</td>
+                        <td class="u-text-end">${refundIngRec}</td>
+                        <td class="u-text-end">${refundAftRec}</td>
+                        <td class="u-text-end u-semibold ${subjectColor}">${subjectType}</td>
+                    <td class="u-text-center">
+                        <div class="ui-btn-group ui-btn-group-sm">
+                            <button class="ui-btn ui-btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
+                            <button class="ui-btn ui-btn-outline-danger remove"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 `;
@@ -1192,24 +1454,24 @@ class PlanParamsManager {
                 this.expenseCounter++;
                 //构建一行tr
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${this.expenseCounter}</th>
+                //<th scope="row" class="u-text-start">${this.expenseCounter}</th>
                 newRow.innerHTML =
                     `
-                            <td class="fw-semibold item-name">${费用名称}</td>
-                            <td class="text-end">${费用金额}</td>
-                            <td class="text-end">${进项税率}</td>
-                            <td class="text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
-                            <td class="text-end">${计费基数}</td>
-                            <td class="text-end">${计费类型 === "num" ? "-" : 计费基数含税 ? "含税" : "不含税"}</td>
-                            <td class="text-end">${售前回收}</td>
-                            <td class="text-end">${售中回收}</td>
-                            <td class="text-end">${售后回收}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary modify">
+                            <td class="u-semibold item-name">${费用名称}</td>
+                            <td class="u-text-end">${费用金额}</td>
+                            <td class="u-text-end">${进项税率}</td>
+                            <td class="u-text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
+                            <td class="u-text-end">${计费基数}</td>
+                            <td class="u-text-end">${计费类型 === "num" ? "-" : 计费基数含税 ? "含税" : "不含税"}</td>
+                            <td class="u-text-end">${售前回收}</td>
+                            <td class="u-text-end">${售中回收}</td>
+                            <td class="u-text-end">${售后回收}</td>
+                            <td class="u-text-center">
+                                <div class="ui-btn-group ui-btn-group-sm">
+                                    <button class="ui-btn ui-btn-outline-primary modify">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger remove">
+                                    <button class="ui-btn ui-btn-outline-danger remove">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -1293,21 +1555,21 @@ class PlanParamsManager {
                 const refundIngRec = (item.refundIngRec.toPercentString(2) ?? '');
                 const refundAftRec = (item.refundAftRec.toPercentString(2) ?? '');
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${index + 1}</th>
+                //<th scope="row" class="u-text-start">${index + 1}</th>
                 newRow.innerHTML = `
-                        <td class="fw-semibold item-name">${name}</td>
-                        <td class="text-end">${value}</td>
-                        <td class="text-end">${inputRate}</td>
-                        <td class="text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
-                        <td class="text-end">${base}</td>
-                        <td class="text-end">${valueType === "num" ? "-" : baseHaveTax ? '含税' : '不含税'}</td>
-                        <td class="text-end">${refundBefRec}</td>
-                        <td class="text-end">${refundIngRec}</td>
-                        <td class="text-end">${refundAftRec}</td>
-                    <td class="text-center">
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-outline-danger remove"><i class="bi bi-trash"></i></button>
+                        <td class="u-semibold item-name">${name}</td>
+                        <td class="u-text-end">${value}</td>
+                        <td class="u-text-end">${inputRate}</td>
+                        <td class="u-text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
+                        <td class="u-text-end">${base}</td>
+                        <td class="u-text-end">${valueType === "num" ? "-" : baseHaveTax ? '含税' : '不含税'}</td>
+                        <td class="u-text-end">${refundBefRec}</td>
+                        <td class="u-text-end">${refundIngRec}</td>
+                        <td class="u-text-end">${refundAftRec}</td>
+                    <td class="u-text-center">
+                        <div class="ui-btn-group ui-btn-group-sm">
+                            <button class="ui-btn ui-btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
+                            <button class="ui-btn ui-btn-outline-danger remove"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 `;
@@ -1399,28 +1661,28 @@ class PlanParamsManager {
                 this.expenseCounter++;
                 //构建一行tr
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${this.expenseCounter}</th>
+                //<th scope="row" class="u-text-start">${this.expenseCounter}</th>
                 newRow.innerHTML =
                     `
-                            <td class="fw-semibold item-name">${费用名称}</td>
-                            <td class="text-end">${每单费用比例}</td>
-                            <td class="text-end">${费用金额}</td>
-                            <td class="text-end">${进项税率}</td>
-                            <td class="text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
-                            <td class="text-end">${计费基数}</td>
-                            <td class="text-end">${计费类型 === "num" ? "-" : 计费基数含税 ? "含税" : "不含税"}</td>
-                            <td class="text-end">${售前退款}</td>
-                            <td class="text-end">${售中退款}</td>
-                            <td class="text-end">${售后退款}</td>
-                            <td class="text-end">${售前回收}</td>
-                            <td class="text-end">${售中回收}</td>
-                            <td class="text-end">${售后回收}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary modify">
+                            <td class="u-semibold item-name">${费用名称}</td>
+                            <td class="u-text-end">${每单费用比例}</td>
+                            <td class="u-text-end">${费用金额}</td>
+                            <td class="u-text-end">${进项税率}</td>
+                            <td class="u-text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
+                            <td class="u-text-end">${计费基数}</td>
+                            <td class="u-text-end">${计费类型 === "num" ? "-" : 计费基数含税 ? "含税" : "不含税"}</td>
+                            <td class="u-text-end">${售前退款}</td>
+                            <td class="u-text-end">${售中退款}</td>
+                            <td class="u-text-end">${售后退款}</td>
+                            <td class="u-text-end">${售前回收}</td>
+                            <td class="u-text-end">${售中回收}</td>
+                            <td class="u-text-end">${售后回收}</td>
+                            <td class="u-text-center">
+                                <div class="ui-btn-group ui-btn-group-sm">
+                                    <button class="ui-btn ui-btn-outline-primary modify">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger remove">
+                                    <button class="ui-btn ui-btn-outline-danger remove">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -1516,25 +1778,25 @@ class PlanParamsManager {
                 const refundIngPer = (item.refundIngPer.toPercentString(2) ?? '');
                 const refundAftPer = (item.refundAftPer.toPercentString(2) ?? '');
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${index + 1}</th>
+                //<th scope="row" class="u-text-start">${index + 1}</th>
                 newRow.innerHTML = `
-                        <td class="fw-semibold item-name">${name}</td>
-                        <td class="text-end">${orderPer}</td>
-                        <td class="text-end">${value}</td>
-                        <td class="text-end">${inputRate}</td>
-                        <td class="text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
-                        <td class="text-end">${base}</td>
-                        <td class="text-end">${valueType === "num" ? "-" : baseHaveTax ? '含税' : '不含税'}</td>
-                        <td class="text-end">${refundBefPer}</td>
-                        <td class="text-end">${refundIngPer}</td>
-                        <td class="text-end">${refundAftPer}</td>
-                        <td class="text-end">${refundBefRec}</td>
-                        <td class="text-end">${refundIngRec}</td>
-                        <td class="text-end">${refundAftRec}</td>
-                    <td class="text-center">
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-outline-danger remove"><i class="bi bi-trash"></i></button>
+                        <td class="u-semibold item-name">${name}</td>
+                        <td class="u-text-end">${orderPer}</td>
+                        <td class="u-text-end">${value}</td>
+                        <td class="u-text-end">${inputRate}</td>
+                        <td class="u-text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
+                        <td class="u-text-end">${base}</td>
+                        <td class="u-text-end">${valueType === "num" ? "-" : baseHaveTax ? '含税' : '不含税'}</td>
+                        <td class="u-text-end">${refundBefPer}</td>
+                        <td class="u-text-end">${refundIngPer}</td>
+                        <td class="u-text-end">${refundAftPer}</td>
+                        <td class="u-text-end">${refundBefRec}</td>
+                        <td class="u-text-end">${refundIngRec}</td>
+                        <td class="u-text-end">${refundAftRec}</td>
+                    <td class="u-text-center">
+                        <div class="ui-btn-group ui-btn-group-sm">
+                            <button class="ui-btn ui-btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
+                            <button class="ui-btn ui-btn-outline-danger remove"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 `;
@@ -1598,20 +1860,20 @@ class PlanParamsManager {
                 this.expenseCounter++;
                 //构建一行tr
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${this.expenseCounter}</th>
+                //<th scope="row" class="u-text-start">${this.expenseCounter}</th>
                 newRow.innerHTML =
                     `
-                            <td class="fw-semibold item-name">${费用名称}</td>
-                            <td class="text-end">${费用金额}</td>
-                            <td class="text-end">${进项税率}</td>
-                            <td class="text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
-                            <td class="text-end">${计费基数}</td>
-                            <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <button class="btn btn-outline-primary modify">
+                            <td class="u-semibold item-name">${费用名称}</td>
+                            <td class="u-text-end">${费用金额}</td>
+                            <td class="u-text-end">${进项税率}</td>
+                            <td class="u-text-end">${计费类型 === "num" ? "固定金额" : "指定比例"}</td>
+                            <td class="u-text-end">${计费基数}</td>
+                            <td class="u-text-center">
+                                <div class="ui-btn-group ui-btn-group-sm">
+                                    <button class="ui-btn ui-btn-outline-primary modify">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-outline-danger remove">
+                                    <button class="ui-btn ui-btn-outline-danger remove">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -1682,17 +1944,17 @@ class PlanParamsManager {
                 const valueType = item.valueType || 'num';
                 const base = item.base || '-';
                 const newRow = document.createElement('tr');
-                //<th scope="row" class="text-start">${index + 1}</th>
+                //<th scope="row" class="u-text-start">${index + 1}</th>
                 newRow.innerHTML = `
-                        <td class="fw-semibold item-name">${name}</td>
-                        <td class="text-end">${value}</td>
-                        <td class="text-end">${inputRate}</td>
-                        <td class="text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
-                        <td class="text-end">${base}</td>
-                    <td class="text-center">
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-outline-danger remove"><i class="bi bi-trash"></i></button>
+                        <td class="u-semibold item-name">${name}</td>
+                        <td class="u-text-end">${value}</td>
+                        <td class="u-text-end">${inputRate}</td>
+                        <td class="u-text-end">${valueType === 'num' ? '固定金额' : '指定比例'}</td>
+                        <td class="u-text-end">${base}</td>
+                    <td class="u-text-center">
+                        <div class="ui-btn-group ui-btn-group-sm">
+                            <button class="ui-btn ui-btn-outline-primary modify"><i class="bi bi-pencil"></i></button>
+                            <button class="ui-btn ui-btn-outline-danger remove"><i class="bi bi-trash"></i></button>
                         </div>
                     </td>
                 `;

@@ -1,0 +1,55 @@
+/* ============================================================
+   B1 覆盖旧工作台样式（旧 CSS 有固定高度/渐变/圆角/虚线纹理）
+   在 workbench-b1.css 之后加载
+   ============================================================ */
+body .group-detail-plans { height: auto !important; border: none !important; padding: 0 !important; border-radius: 0 !important; margin-top: 8px !important; }
+body #active-group-description {
+  border: none !important; padding: 0 !important; background: none !important;
+  min-height: 0 !important; max-height: none !important;
+  display: block !important; -webkit-line-clamp: unset !important;
+  line-height: 1.5 !important; overflow: visible !important;
+}
+body .group-detail-info h2 { overflow: visible !important; -webkit-line-clamp: unset !important; line-height: 1.08 !important; }
+body #group-detail { height: auto !important; }
+body .group-detail-header { height: auto !important; }
+body .group-content { height: auto !important; }
+body .group-item {
+  height: auto !important; min-height: 0 !important;
+  background: transparent !important; background-image: none !important;
+  border: none !important; border-bottom: 1px solid #E8E8ED !important;
+  border-radius: 0 !important; padding: 14px 16px !important;
+  box-shadow: none !important;
+}
+body .bg-gradient-to-r { background: none !important; border: none !important; border-radius: 0 !important; }
+body .bg-gradient-to-r::before, body .bg-gradient-to-r::after { display: none !important; content: none !important; background: none !important; }
+body .group-item h5 { height: auto !important; }
+body .plan-header { height: auto !important; }
+body .plan-content {
+  height: auto !important; grid-auto-rows: auto !important;
+  overflow: visible !important; border: none !important; border-radius: 0 !important;
+}
+body .plan-item {
+  height: auto !important; min-height: 0 !important;
+  background: #F5F5F7 !important; background-image: none !important;
+  border: none !important; box-shadow: none !important;
+}
+body .plan-item-header { height: auto !important; margin: 0 !important; }
+body .plan-item-name {
+  height: auto !important; display: block !important;
+  overflow: hidden !important; white-space: nowrap !important;
+  text-overflow: ellipsis !important;
+}
+body .plan-item-updatedat { height: auto !important; }
+body .plan-item-description { height: auto !important; max-height: none !important; }
+body .plan-item-actions { height: auto !important; }
+
+/* 确保左侧列表有足够高度（分页算法按容器高度计算每页数量） */
+body .group-content { min-height: 360px !important; max-height: calc(100vh - 300px) !important; overflow-y: auto !important; }
+/* 批次栏按钮去掉旧图标，保留文字 */
+body .plan-batch-bar .ui-btn i { display: none !important; }
+body .plan-batch-bar .ui-btn { padding: 0 4px; font-size: 13px; }
+/* 组列表选中态左侧蓝条更清晰 */
+body .group-item.group-active::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 2px; background: #0071E3; }
+body .group-item { position: relative; }
+/* 组标题保持纯黑（旧样式把它变灰了） */
+body #active-group-name { color: #1D1D1F !important; }

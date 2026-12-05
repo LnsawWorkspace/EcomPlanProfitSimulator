@@ -111,46 +111,33 @@ class LnsawTool {
    * @param {number} delay - 显示时长，单位毫秒，默认2000ms
    */
   static showToast(message, type = 'info', delay = 2000) {
-    // 确保toast容器存在
+    // 原生 Toast（不依赖 Bootstrap）
     let toastContainer = document.querySelector('.toast-container');
     if (!toastContainer) {
       toastContainer = document.createElement('div');
-      toastContainer.className = 'toast-container position-fixed bottom-0 end-0 p-3 z-50';
+      toastContainer.className = 'toast-container';
       document.body.appendChild(toastContainer);
     }
 
-    // 创建toast元素
     const toastEl = document.createElement('div');
-    toastEl.className = `toast align-items-center text-bg-${type} border-0`;
+    toastEl.className = `toast ui-toast-${type}`;
     toastEl.setAttribute('role', 'alert');
     toastEl.setAttribute('aria-live', 'assertive');
     toastEl.setAttribute('aria-atomic', 'true');
+    toastEl.innerHTML = '<div class="toast-body"></div><button type="button" class="ui-toast-close" aria-label="关闭">×</button>';
+    toastEl.querySelector('.toast-body').innerHTML = message;
 
-    toastEl.innerHTML = `
-      <div class="d-flex">
-        <div class="toast-body">
-          ${message}
-        </div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
-      </div>
-    `;
+    const remove = () => {
+      toastEl.classList.remove('show');
+      setTimeout(() => toastEl.remove(), 220);
+    };
+    toastEl.querySelector('.ui-toast-close').addEventListener('click', remove);
 
-    // 添加到容器
     toastContainer.appendChild(toastEl);
-
-    // 初始化并显示toast
-    const toast = new bootstrap.Toast(toastEl, {
-      autohide: true,
-      delay: delay
-    });
-    toast.show();
-
-    // 当toast隐藏后移除元素
-    toastEl.addEventListener('hidden.bs.toast', () => {
-      toastContainer.removeChild(toastEl);
-    });
+    requestAnimationFrame(() => toastEl.classList.add('show'));
+    clearTimeout(toastEl.__timer);
+    toastEl.__timer = setTimeout(remove, Math.max(800, Number(delay) || 2000));
   }
-
   /**
    * 初始化工具类
    */

@@ -1,0 +1,830 @@
+/* ============================================================
+   工作台 · 数据空间面板 / 弹窗 / Toast 的 B1 样式
+   在 workbench-b1-fix.css 之后加载
+   ============================================================ */
+
+/* ---------- 数据空间面板 ---------- */
+body #workspace-container {
+  position: fixed !important;
+  top: 64px !important; left: 50% !important; right: auto !important; bottom: 24px !important;
+  transform: translateX(-50%);
+  width: min(1080px, calc(100vw - 48px)) !important;
+  max-width: 1080px !important;
+  margin: 0 !important;
+  padding: 40px 48px !important;
+  background: #FFFFFF !important;
+  border-radius: 0 0 20px 20px !important;
+  box-shadow: 0 0 0 100vmax rgba(29, 29, 31, .28), 0 40px 100px rgba(0, 0, 0, .28) !important;
+  overflow: auto !important;
+  z-index: 60 !important;
+  display: none;
+}
+body #workspace-container:not(.u-hidden) { display: block !important; }
+body .workspace-header {
+  display: flex !important; align-items: flex-start; justify-content: space-between; gap: 24px;
+  padding: 0 !important; background: none !important; border: 0 !important;
+}
+body .workspace-header h5 {
+  font-size: 40px !important; line-height: 1.1; letter-spacing: -.03em;
+  font-weight: 600; margin: 0 !important; color: var(--ec-ink);
+}
+body .workspace-header p {
+  font-size: 13px; color: var(--ec-ink-3) !important; max-width: 640px;
+  margin: 12px 0 0 !important; line-height: 1.6;
+}
+body .workspace-header > div:last-child { flex: 0 0 auto; }
+body .workspace-search { margin: 32px 0 8px !important; }
+body .workspace-table { border: none !important; margin: 0 !important; }
+body .workspace-table thead th {
+  font-size: 12px; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--ec-ink-3); font-weight: 500;
+  border-top: none !important; border-bottom: 1px solid var(--ec-line) !important;
+  background: transparent !important; padding: 10px 8px !important;
+}
+body .workspace-table tbody td {
+  font-size: 14px; border-bottom: 1px solid var(--ec-line-soft) !important;
+  padding: 14px 8px !important; vertical-align: middle; background: transparent !important;
+}
+body .workspace-btn-group { display: flex !important; gap: 4px; justify-content: flex-end; }
+body .workspace-btn {
+  height: 30px; padding: 0 12px; border-radius: 999px !important;
+  font-size: 13px; border: none !important; background: transparent !important;
+  color: var(--ec-blue) !important; box-shadow: none !important;
+}
+body .workspace-btn:hover { background: var(--ec-fill) !important; }
+body .workspace-btn.ui-btn-warning { color: var(--ec-ink) !important; }
+body .workspace-btn.ui-btn-danger { color: var(--ec-red) !important; }
+body .workspace-btn.ui-btn-success { background: var(--ec-blue) !important; color: #fff !important; }
+body .workspace-footer {
+  display: flex !important; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 0 0 !important; margin-top: 28px;
+  border-top: 1px solid var(--ec-line-soft) !important;
+}
+body .workspace-footer-info { display: flex !important; gap: 24px; flex-wrap: wrap; font-size: 12px; color: var(--ec-ink-3); }
+body .workspace-footer-info .u-danger { color: #A2544E !important; }
+body .workspace-footer-btn .ui-btn { height: 34px; padding: 0 18px; font-size: 13px; }
+
+/* ---------- 弹窗细节 ---------- */
+body .ui-dialog-panel { max-width: 520px; }
+body .ui-dialog-content { padding: 4px 6px; }
+body .ui-dialog-header { padding: 20px 22px 8px; }
+body .ui-dialog-body { padding: 12px 22px 20px; }
+body .ui-dialog-footer { padding: 8px 22px 20px; }
+body .ui-dialog .ui-dialog-title { font-size: 22px; letter-spacing: -.02em; }
+body .ui-dialog .ui-note-danger {
+  background: #FBEFEE !important; border: none !important; border-radius: 12px !important;
+  color: #8A2F28 !important; padding: 14px 16px; font-size: 14px; line-height: 1.6;
+}
+body .ui-dialog .ui-btn-danger { background: var(--ec-red); color: #fff; }
+body .ui-dialog .ui-btn-danger:hover { background: #B23A31; }
+body .ui-dialog .ui-btn-secondary { color: var(--ec-ink-2); background: transparent; }
+body .ui-dialog .ui-btn-secondary:hover { background: var(--ec-fill); }
+body .ui-dialog .ui-btn-close { opacity: .45; }
+body .ui-dialog .help-steps {
+  margin: 0 0 20px; padding-left: 20px;
+  display: flex; flex-direction: column; gap: 14px;
+  font-size: 14px; line-height: 1.65; color: var(--ec-ink);
+}
+body .ui-dialog .help-steps b { font-weight: 600; }
+body .ui-dialog .help-tip {
+  background: var(--ec-fill); border-radius: 12px;
+  padding: 12px 14px; font-size: 13px; line-height: 1.6; color: var(--ec-ink-2);
+  margin-top: 10px;
+}
+body .ui-dialog .ui-label { font-size: 12px; color: var(--ec-ink-3); }
+
+/* ---------- Toast ---------- */
+body .toast-container .toast {
+  border: none !important; border-radius: 14px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .16) !important;
+  font-size: 14px !important; overflow: hidden;
+}
+body .toast-container .toast-header { border-bottom: 1px solid var(--ec-line-soft) !important; }
+body .toast-container .toast-body { padding: 12px 16px; }
+
+/* 未选择方案组时的空状态 */
+body .wb-empty { padding: 120px 0 0; max-width: 520px; }
+body .wb-empty-title { font-size: 40px; line-height: 1.1; letter-spacing: -.03em; font-weight: 600; color: var(--ec-ink); margin-bottom: 14px; }
+body .wb-empty-desc { font-size: 15px; line-height: 1.7; color: var(--ec-ink-2); }
+/* ============================================================
+   方案组列表：两种可选样式
+   切换方式（改 #group-content 的 class）：
+     group-list--solid  → 方向 02：悬停浅灰、选中黑底白字
+     group-list--soft   → 方向 01：悬停/选中浅灰、选中蓝点 + 加粗
+   ============================================================ */
+body .group-list--solid,
+body .group-list--soft { display: flex; flex-direction: column; }
+
+/* 公共：去掉下划线与左侧竖条 */
+body .group-list--solid .group-item,
+body .group-list--soft .group-item {
+  border: none !important;
+  border-bottom: none !important;
+  background-image: none !important;
+  transition: background .18s ease, color .18s ease;
+}
+body .group-list--solid .group-item::before,
+body .group-list--solid .group-item::after,
+body .group-list--soft .group-item::before,
+body .group-list--soft .group-item::after { display: none !important; content: none !important; }
+body .group-list--solid .group-content-plan-count i,
+body .group-list--soft .group-content-plan-count i { display: none !important; }
+
+/* ---------- 方向 02：黑色选中卡片 ---------- */
+body .group-list--solid .group-item {
+  border-radius: 14px !important;
+  padding: 13px 14px !important;
+  gap: 10px;
+}
+body .group-list--solid .group-item:hover { background: #F5F5F7 !important; }
+body .group-list--solid .group-item h5 { color: #1D1D1F !important; font-weight: 500 !important; }
+body .group-list--solid .group-item .group-content-plan-count {
+  background: #FFFFFF !important;
+  color: #6E6E73 !important;
+  border-radius: 999px !important;
+  padding: 3px 9px !important;
+  font-size: 11px !important;
+  flex: 0 0 auto;
+}
+body .group-list--solid .group-item.group-active { background: #1D1D1F !important; }
+body .group-list--solid .group-item.group-active h5 { color: #FFFFFF !important; font-weight: 600 !important; }
+body .group-list--solid .group-item.group-active .group-content-plan-count {
+  background: rgba(255, 255, 255, .14) !important;
+  color: #FFFFFF !important;
+}
+body .group-list--solid .group-item.group-active .group-content-plan-count-num { color: #FFFFFF !important; }
+
+/* ---------- 方向 01：轻量侧栏 ---------- */
+body .group-list--soft { gap: 2px; }
+body .group-list--soft .group-item {
+  border-radius: 11px !important;
+  padding: 12px 12px !important;
+  gap: 10px;
+}
+body .group-list--soft .group-item:hover { background: #F5F5F7 !important; }
+body .group-list--soft .group-item h5 {
+  color: #1D1D1F !important;
+  font-weight: 400 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+body .group-list--soft .group-item h5::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ec-blue, #0071E3);
+  flex: 0 0 auto;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+body .group-list--soft .group-item .group-content-plan-count {
+  background: transparent !important;
+  color: #86868B !important;
+  padding: 0 !important;
+  font-size: 12px !important;
+  flex: 0 0 auto;
+}
+body .group-list--soft .group-item.group-active { background: #F5F5F7 !important; }
+body .group-list--soft .group-item.group-active h5 { font-weight: 600 !important; }
+body .group-list--soft .group-item.group-active h5::before { opacity: 1; }
+body .group-list--soft .group-item.group-active .group-content-plan-count { color: #6E6E73 !important; }
+/* 方向 01：方案数只显示数字（隐藏“个方案”文字），更接近 Apple 侧栏 */
+body .group-list--soft .group-item .group-content-plan-count { font-size: 0 !important; }
+body .group-list--soft .group-item .group-content-plan-count-num { font-size: 12px !important; color: #86868B !important; }
+body .group-list--soft .group-item.group-active .group-content-plan-count-num { color: #6E6E73 !important; }
+/* 方向 02：仅选中项显示胶囊，未选中方案数用普通灰字（避免白底不可见） */
+body .group-list--solid .group-item .group-content-plan-count {
+  background: transparent !important;
+  padding: 0 !important;
+  color: #86868B !important;
+  font-size: 12px !important;
+}
+body .group-list--solid .group-item.group-active .group-content-plan-count {
+  background: rgba(255, 255, 255, .14) !important;
+  padding: 3px 9px !important;
+  color: #FFFFFF !important;
+  font-size: 11px !important;
+}
+/* 组名占满可用宽度，方案数靠右；超长再省略 */
+body .group-list--solid .group-item h5,
+body .group-list--soft .group-item h5 { flex: 1 1 auto; min-width: 0; }
+body .group-list--solid .group-item .group-meta,
+body .group-list--soft .group-item .group-meta { flex: 0 0 auto; }
+/* 组右侧 meta 不要占额外宽度 */
+body .group-list--solid .group-item .group-meta,
+body .group-list--soft .group-item .group-meta { width: auto !important; min-width: 0 !important; gap: 0 !important; }
+body .group-list--solid .group-item .group-content-plan-count,
+body .group-list--soft .group-item .group-content-plan-count { white-space: nowrap; }
+/* ============================================================
+   方案组列表：交互与字体修正
+   1) 选中/悬停立即生效，不做缓慢过渡
+   2) 方案数胶囊在选中前后保持同一尺寸与右对齐
+   3) 组名 14px、常规字重，避免白字加粗发糊
+   ============================================================ */
+body .group-list--solid .group-item,
+body .group-list--soft .group-item { transition: none !important; }
+
+body .group-list--solid .group-item h5,
+body .group-list--soft .group-item h5 {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  line-height: 20px !important;
+  text-rendering: optimizeLegibility;
+}
+body .group-list--solid .group-item.group-active h5 { color: #FFFFFF !important; font-weight: 500 !important; }
+body .group-list--soft .group-item.group-active h5 { font-weight: 600 !important; }
+
+/* 方案数：始终是同一尺寸的右对齐胶囊，未选中透明 */
+body .group-list--solid .group-item .group-meta,
+body .group-list--soft .group-item .group-meta {
+  flex: 0 0 auto;
+  display: flex !important;
+  justify-content: flex-end;
+  align-items: center;
+}
+body .group-list--solid .group-item .group-content-plan-count {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: #86868B !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+body .group-list--solid .group-item.group-active .group-content-plan-count {
+  background: rgba(255, 255, 255, .16) !important;
+  color: #FFFFFF !important;
+}
+
+/* soft：方案数只显示数字，且右对齐位置与选中无关 */
+body .group-list--soft .group-item .group-content-plan-count {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 0 !important;
+  padding: 0 !important;
+}
+body .group-list--soft .group-item .group-content-plan-count-num {
+  font-size: 12px !important;
+  color: #86868B !important;
+  font-variant-numeric: tabular-nums;
+}
+body .group-list--soft .group-item.group-active .group-content-plan-count-num { color: #6E6E73 !important; }
+/* 方案组字体：常规字重 + 稍宽字距，提升中文小字清晰度 */
+body .group-list--solid .group-item h5,
+body .group-list--soft .group-item h5 {
+  font-weight: 400 !important;
+  letter-spacing: .02em !important;
+  -webkit-font-smoothing: auto;
+  text-rendering: auto;
+}
+body .group-list--solid .group-item.group-active h5 { font-weight: 400 !important; }
+body .group-list--soft .group-item.group-active h5 { font-weight: 500 !important; }
+body .group-list--solid .group-item .group-content-plan-count,
+body .group-list--soft .group-item .group-content-plan-count-num { font-weight: 400 !important; letter-spacing: .02em; }
+/* ============================================================
+   方案组字体：换用更清晰的 等线 / HarmonyOS Sans
+   （黑底白字不再发粗、发糊；缺失时自动回退雅黑）
+   ============================================================ */
+body .wb-side {
+  font-family: "DengXian", "等线", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+body .group-list--solid .group-item h5,
+body .group-list--soft .group-item h5,
+body .group-list--solid .group-item .group-content-plan-count,
+body .group-list--soft .group-item .group-content-plan-count-num {
+  font-family: "DengXian", "等线", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif !important;
+  font-weight: 400 !important;
+  font-synthesis: none;
+  letter-spacing: .02em;
+}
+body .group-list--solid .group-item.group-active h5 { color: #F2F2F4 !important; }
+body .group-list--soft .group-item.group-active h5 { font-weight: 400 !important; }
+/* ============================================================
+   最终覆盖
+   1) 方案组列表：彻底关闭过渡/动画（包括旧样式里的 0.4s all 与 fadeInContent）
+   2) 字体：全站统一由 --ec-font 控制，侧栏不再单独指定
+   ============================================================ */
+body .group-content,
+body .group-content * { transition: none !important; animation: none !important; }
+body .group-content * { transform: none !important; }
+body .wb-side { font-family: inherit !important; }
+body .group-item h5,
+body .group-item .group-content-plan-count,
+body .group-item .group-content-plan-count-num { font-family: inherit !important; }
+/* 方案组字体跟随全局（Sarasa Mono SC），不再单独用等线 */
+body .group-list--solid .group-item h5,
+body .group-list--soft .group-item h5,
+body .group-list--solid .group-item .group-content-plan-count,
+body .group-list--soft .group-item .group-content-plan-count-num { font-family: inherit !important; }
+/* ============================================================
+   减少下划线：搜索改填充胶囊 + 去掉非必要分隔线
+   ============================================================ */
+body .search-container { position: relative; }
+body .search-container .search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 14px 0 36px;
+  border: none !important;
+  border-radius: 10px !important;
+  background: #F5F5F7 !important;
+  font-size: 14px;
+  color: #1D1D1F;
+  outline: none;
+  box-shadow: none;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+body .search-container .search-input::placeholder { color: #9A9AA0; }
+body .search-container .search-input:focus {
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px #0071E3;
+}
+body .search-container .search-icon {
+  display: block !important;
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #86868B;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+/* 方案区：去掉多余的横线，用留白分隔 */
+body .plan-header {
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 18px !important;
+}
+body .plan-batch-bar {
+  border-bottom: none !important;
+  padding: 2px 0 10px !important;
+  margin-bottom: 6px !important;
+}
+body .plan-item-actions {
+  border-top: none !important;
+  padding-top: 14px !important;
+}
+/* ============================================================
+   侧栏统一横向基准：所有块共用一个 8px 内边距
+   - 顶部标题文字与组名文字对齐（22px）
+   - 搜索胶囊、组条目左右边缘一致（8 / 292）
+   - 去掉旧样式留下的 12.8px 行间 margin，统一 4px 间距
+   ============================================================ */
+body .wb-side > .group-head {
+  padding: 0 8px !important;
+  margin: 0 0 14px !important;
+}
+body .wb-side > .group-search {
+  margin: 0 8px 16px !important;
+  width: auto !important;
+}
+body .wb-side > #group-content {
+  padding: 0 8px !important;
+  margin: 0 !important;
+  gap: 4px !important;
+}
+body .wb-side > #group-content .group-item {
+  margin: 0 !important;
+  width: 100% !important;
+}
+body .wb-side > #group-pagination { padding: 0 8px !important; }
+
+/* 搜索胶囊内部：图标 12px，文字从 34px 开始 */
+body .wb-side .search-container .search-input { padding-left: 34px !important; }
+body .wb-side .search-container .search-icon { left: 12px !important; }
+
+/* 搜索清除按钮 */
+body .search-container .search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #86868B;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+body .search-container .search-clear.is-visible { display: inline-flex; }
+body .search-container .search-clear:hover { background: #E8E8ED; color: #1D1D1F; }
+body .search-container .search-input { padding-right: 36px !important; }
+
+/* 键盘焦点环 */
+body .group-item:focus-visible {
+  outline: 2px solid #0071E3;
+  outline-offset: 2px;
+}
+
+/* 标题、搜索、组条目共用同一条左导轨（8px） */
+body .wb-side > .group-head { padding-left: 8px !important; padding-right: 8px !important; }
+/* ============================================================
+   侧栏顶部：搜索 + 新建按钮一行
+   ============================================================ */
+body .wb-side > .group-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  margin: 0 0 14px;
+}
+body .wb-side > .group-tools .group-search {
+  flex: 1 1 auto;
+  width: auto !important;
+  margin: 0 !important;
+}
+body .wb-side > .group-tools .search-input { width: 100% !important; }
+body .wb-side .group-add-btn {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+}
+body .wb-side .group-add-btn .bi {
+  font-size: 16px;
+  margin: 0 !important;
+}
+/* ============================================================
+   侧栏搜索 + 新建：合并成一个整体控件
+   ============================================================ */
+body .wb-side > .group-tools {
+  display: block;
+  padding: 0 8px;
+  margin: 0 0 14px;
+}
+body .wb-side .group-tools .search-container {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 38px;
+  padding-left: 34px;
+  padding-right: 4px;
+  background: #F5F5F7;
+  border-radius: 12px;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+body .wb-side .group-tools .search-container:has(.search-input:focus) {
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px #0071E3;
+}
+body .wb-side .group-tools .search-container .search-input {
+  flex: 1 1 auto;
+  width: auto !important;
+  height: 38px;
+  padding: 0 6px 0 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  font-size: 14px;
+}
+body .wb-side .group-tools .search-container .search-input:focus { box-shadow: none !important; }
+body .wb-side .group-tools .search-container .search-icon { left: 12px; }
+body .wb-side .group-tools .search-container .search-clear { right: 42px; }
+
+body .wb-side .group-add-btn {
+  flex: 0 0 auto;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #0071E3;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+body .wb-side .group-add-btn:hover { background: #E8E8ED; }
+body .wb-side .group-add-btn:focus-visible { outline: 2px solid #0071E3; outline-offset: 1px; }
+body .wb-side .group-add-btn .bi { font-size: 16px; margin: 0 !important; }
+/* 清除按钮与＋之间留 4px，避免贴在一起 */
+body .wb-side .group-tools .search-container .search-clear { right: 46px !important; }
+body .wb-side .group-tools .search-container .search-input { padding-right: 28px !important; }
+/* ============================================================
+   侧栏工具栏（最终版）：搜索 + 独立 32px 新建按钮
+   ============================================================ */
+body .wb-side > .group-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  margin: 0 0 14px;
+}
+body .wb-side .group-tools .search-container {
+  flex: 1 1 auto;
+  width: auto !important;
+  padding-right: 4px;
+}
+body .wb-side .group-tools .search-container .search-clear { right: 8px !important; }
+body .wb-side .group-tools .search-container .search-input { padding-right: 28px !important; }
+
+body .wb-side .group-add-btn {
+  flex: 0 0 auto;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #0071E3;
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+body .wb-side .group-add-btn:hover { background: #0077ED; }
+body .wb-side .group-add-btn:focus-visible { outline: 2px solid #0071E3; outline-offset: 2px; }
+body .wb-side .group-add-btn .bi { font-size: 15px; margin: 0 !important; }
+/* 新建按钮尺寸锁定 32px */
+body .wb-side .group-add-btn { width: 32px !important; min-width: 32px !important; max-width: 32px !important; height: 32px !important; }
+/* 搜索容器允许收缩，避免把＋挤出侧栏 */
+body .wb-side .group-tools .search-container { flex: 1 1 0 !important; min-width: 0 !important; }
+body .wb-side .group-tools .search-container .search-input { min-width: 0 !important; }
+/* ============================================================
+   右侧方案工具条：搜索 + 新建方案
+   ============================================================ */
+body .plan-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 10px;
+}
+body .plan-toolbar .plan-search {
+  flex: 0 1 340px;
+  min-width: 200px;
+  margin: 0;
+}
+body .plan-toolbar .plan-search .search-input { width: 100% !important; }
+body .plan-toolbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+body .plan-toolbar-actions .ui-btn { height: 38px; padding: 0 18px; }
+
+@media (max-width: 700px) {
+  body .plan-toolbar { flex-wrap: wrap; }
+  body .plan-toolbar .plan-search { flex: 1 1 100%; }
+}
+/* ============================================================
+   选择操作条：默认不显示，勾选方案后出现
+   ============================================================ */
+body .plan-batch-bar {
+  display: none !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px 12px;
+  margin: 0 0 12px !important;
+  background: #F5F5F7;
+  border-radius: 12px;
+}
+body .plan-batch-bar.is-visible { display: flex !important; }
+body .plan-batch-bar .ui-btn { height: 30px; }
+body .plan-batch-bar .u-small { font-size: 13px; }
+body .plan-batch-bar .ui-btn-link { color: #6E6E73; }
+body .plan-batch-bar .ui-btn-outline-primary { color: #0071E3; }
+
+/* ============================================================
+   选择模式
+   ============================================================ */
+body .plan-toolbar-normal,
+body .plan-toolbar-selection {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 38px;
+}
+body .plan-toolbar-normal[hidden],
+body .plan-toolbar-selection[hidden] { display: none !important; }
+
+body .plan-toolbar-normal .plan-search { flex: 0 1 340px; min-width: 200px; }
+body .plan-toolbar-normal .plan-toolbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+body .plan-toolbar-selection .plan-back-link {
+  border: none;
+  background: transparent;
+  color: #6E6E73;
+  font-size: 13px;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+body .plan-toolbar-selection .plan-back-link:hover { color: #1D1D1F; }
+body .plan-toolbar-selection .plan-selected-count { font-size: 13px; color: #1D1D1F; }
+body .plan-toolbar-selection .ui-btn-link { color: #0071E3; }
+body .plan-toolbar-selection .ui-btn-link:disabled { color: #B0B0B5; }
+
+/* 默认不显示卡片复选；进入选择模式后显示 */
+body:not(.is-selection-mode) .plan-select-label { display: none !important; }
+body.is-selection-mode .plan-select-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* 选择工具栏：所有元素统一 30px 行高、垂直居中 */
+body .plan-toolbar-selection { align-items: center; }
+body .plan-toolbar-selection .plan-back-link,
+body .plan-toolbar-selection .plan-selected-count { display: inline-flex; align-items: center; height: 30px; line-height: 1; }
+body .plan-toolbar-selection .ui-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  line-height: 1;
+}
+body .plan-toolbar-selection .ui-checkbox-label .ui-checkbox { margin: 0 !important; }
+body .plan-toolbar-selection #plan-summary-btn { height: 30px; }
+/* ============================================================
+   方案卡：三列指标 + 文字操作（2026-12-05）
+   ============================================================ */
+body .plan-toolbar { margin-bottom: 20px !important; }
+body .plan-item { padding: 24px 24px 18px !important; gap: 0 !important; min-height: 250px; }
+body .plan-item-header { margin: 0 0 6px !important; }
+body .plan-item-description { margin: 0 0 10px !important; min-height: 20px; }
+
+body .plan-card-metrics {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px 0 16px;
+  align-items: end;
+}
+body .plan-card-metric { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+body .plan-card-metric-label {
+  font-size: 10px;
+  letter-spacing: .04em;
+  color: #86868B;
+  white-space: nowrap;
+}
+body .plan-card-metric-value {
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  color: #1D1D1F;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body .plan-card-metric-value.is-empty { font-size: 20px; font-weight: 500; color: #86868B; }
+body .plan-card-metric-value.is-negative { color: #D70015; }
+
+body .plan-item-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+body .plan-item-updatedat {
+  font-size: 11px !important;
+  color: #86868B !important;
+  white-space: nowrap;
+}
+body .plan-item-actions {
+  margin-left: auto;
+  display: flex !important;
+  align-items: center;
+  gap: 12px !important;
+  padding: 0 !important;
+  border: none !important;
+}
+body .plan-action-text {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: #0071E3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+body .plan-action-text:hover { text-decoration: underline; }
+body .plan-action-text.is-danger { color: #86868B; }
+body .plan-action-text.is-danger:hover { color: #D70015; text-decoration: none; }
+body .plan-action-sep { width: 1px; height: 11px; background: #D2D2D7; flex: 0 0 auto; }
+
+@media (max-width: 480px) {
+  body .plan-card-metric-value { font-size: 20px; }
+  body .plan-item-foot { flex-direction: column; align-items: flex-start; }
+  body .plan-item-actions { margin-left: 0; flex-wrap: wrap; }
+}
+/* 文字操作：去掉旧版伪元素注入的文案，避免“查看报告查看报告” */
+body .plan-item-actions .plan-view-btn::after,
+body .plan-item-actions .plan-to-params-btn::after { content: none !important; display: none !important; }
+/* 卡片底部：更新时间与所有文字操作统一 30px 行高、垂直居中 */
+body .plan-item-foot .plan-item-updatedat {
+  display: inline-flex !important;
+  align-items: center;
+  height: 30px !important;
+  line-height: 1 !important;
+  font-size: 11px !important;
+}
+body .plan-item-actions .plan-action-text {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 !important;
+  font-size: 12px !important;
+  line-height: 1;
+}
+/* 底部行：清除旧 margin，让时间与按钮严格同一水平线 */
+body .plan-item-foot .plan-item-updatedat { margin: 0 !important; }
+body .plan-item-actions { margin: 0 0 0 auto !important; }
+/* 统一文字操作 hover：不再继承旧版彩色按钮 hover */
+body .plan-item-actions .plan-action-text:hover,
+body .plan-item-actions .plan-action-text:focus-visible {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #005BB5 !important;
+  transform: none !important;
+  text-decoration: none !important;
+}
+body .plan-item-actions .plan-action-text.is-danger:hover,
+body .plan-item-actions .plan-action-text.is-danger:focus-visible {
+  color: #D70015 !important;
+}
+body .plan-item-actions .plan-action-text:focus-visible {
+  outline: 2px solid #0071E3;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+/* ============================================================
+   工作台滚动布局：左栏、右栏独立滚动，去掉分页
+   ============================================================ */
+html, body { height: 100%; }
+body { overflow: hidden !important; }
+#workbench-container { height: calc(100vh - 64px); overflow: hidden; }
+#workbench-container main { height: 100%; }
+
+body .wb-layout {
+  height: 100%;
+  align-items: stretch !important;
+  padding: 28px 48px 0 !important;
+  overflow: hidden;
+}
+body .wb-side {
+  position: static !important;
+  top: auto !important;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+body .wb-side > .group-tools { flex: 0 0 auto; }
+body .wb-side > #group-content {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  padding: 0 8px 24px !important;
+}
+body #group-pagination { display: none !important; }
+
+body .wb-main {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 56px;
+  scrollbar-gutter: stable;
+}
+body .plan-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #FFFFFF;
+  padding: 12px 0 !important;
+  margin: 0 0 8px !important;
+}
+
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  body { overflow: auto !important; }
+  #workbench-container { height: auto; overflow: visible; }
+  body .wb-layout { height: auto; padding: 24px !important; overflow: visible; }
+  body .wb-side { height: auto; }
+  body .wb-side > #group-content { max-height: 50vh !important; }
+  body .wb-main { height: auto; overflow: visible; }
+}
+/* 方案组条目不压缩，超出时由左栏滚动 */
+body .wb-side > #group-content .group-item { flex: 0 0 auto; }

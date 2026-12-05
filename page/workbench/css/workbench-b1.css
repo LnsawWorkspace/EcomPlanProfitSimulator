@@ -1,0 +1,326 @@
+/* ============================================================
+   工作台 · B1 苹果式编辑风（只作用于工作台页面，最后加载覆盖旧样式）
+   ============================================================ */
+
+:root {
+  --ec-ink: #1D1D1F;
+  --ec-ink-2: #6E6E73;
+  --ec-ink-3: #86868B;
+  --ec-line: #D2D2D7;
+  --ec-line-soft: #E8E8ED;
+  --ec-fill: #F5F5F7;
+  --ec-blue: #0071E3;
+  --ec-blue-hover: #0077ED;
+  --ec-blue-soft: #E8F1FC;
+  --ec-red: #D70015;
+  --ec-green: #2E7D4F;
+  --ec-font: "Sarasa Mono SC", ui-monospace, "DengXian", "Microsoft YaHei UI", "Microsoft YaHei", monospace;
+}
+
+body {
+  background: #fff !important;
+  color: var(--ec-ink);
+  font-family: var(--ec-font);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* ---------- 顶部应用栏 ---------- */
+.appbar {
+  position: sticky; top: 0; z-index: 100;
+  height: 64px; padding: 0 clamp(24px, 3vw, 80px);
+  display: flex; align-items: center; gap: 28px;
+  background: rgba(255, 255, 255, .86);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--ec-line-soft);
+}
+.appbar-brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: var(--ec-ink); color: #fff;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; letter-spacing: .5px;
+}
+.brand-name { font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+.appbar-nav { display: flex; align-items: center; gap: 22px; margin-left: 12px; }
+.appbar-link { font-size: 14px; color: var(--ec-ink-2); text-decoration: none; }
+.appbar-link.active { color: var(--ec-ink); font-weight: 600; }
+.appbar-link.is-disabled { color: var(--ec-ink-3); cursor: default; }
+.appbar-spacer { flex: 1; }
+.appbar-actions { display: flex; align-items: center; gap: 6px; }
+.space-pill {
+  font-size: 13px; color: var(--ec-ink-2);
+  padding: 6px 12px; margin-right: 8px;
+  border: 1px solid var(--ec-line-soft); border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* ---------- 通用按钮（覆盖 Bootstrap） ---------- */
+body .ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 18px;
+  border: none; border-radius: 999px;
+  background: transparent; color: var(--ec-ink);
+  font-size: 14px; font-weight: 400; box-shadow: none;
+  transition: background .18s ease, color .18s ease, opacity .18s ease;
+}
+body .ui-btn:focus-visible { outline: 2px solid var(--ec-blue); outline-offset: 2px; }
+body .ui-btn-primary {
+  background: var(--ec-blue); color: #fff; font-weight: 500;
+}
+body .ui-btn-primary:hover, body .ui-btn-primary:focus { background: var(--ec-blue-hover); color: #fff; }
+body .ui-btn-outline-primary, body .ui-btn-outline-secondary, body .ui-btn-outline-success, body .ui-btn-outline-danger {
+  border: none; background: transparent; color: var(--ec-blue); padding: 0 10px; height: 32px;
+}
+body .ui-btn-outline-secondary { color: var(--ec-ink-2); }
+body .ui-btn-outline-danger { color: var(--ec-red); }
+body .ui-btn-outline-primary:hover, body .ui-btn-outline-secondary:hover { background: var(--ec-fill); }
+body .ui-btn-outline-danger:hover { background: #FCEEEE; }
+body .ui-btn-link { color: var(--ec-blue); text-decoration: none; padding: 0; height: auto; }
+body .ui-btn-sm { height: 30px; padding: 0 14px; font-size: 13px; }
+body .ui-btn:disabled, body .ui-btn.disabled { opacity: .38; }
+
+/* ---------- 布局 ---------- */
+#workbench-container { padding: 0 !important; background: #fff; }
+.wb-layout {
+  max-width: clamp(1360px, 52vw, 1800px); margin: 0 auto;
+  display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  gap: 56px;
+  padding: 40px 48px 80px;
+  align-items: start;
+}
+.wb-side { position: sticky; top: 96px; }
+.wb-main { min-width: 0; }
+
+/* ---------- 左侧：方案组 ---------- */
+.group-head { margin-bottom: 20px !important; }
+.group-head h2 {
+  font-size: 13px !important; font-weight: 600; letter-spacing: .8px;
+  color: var(--ec-ink-3); text-transform: uppercase;
+}
+.group-head .ui-btn-group { display: flex; gap: 8px; }
+.group-search { margin-bottom: 14px; }
+body .search-container { position: relative; }
+body .search-input {
+  width: 100%; height: 38px;
+  border: none; border-bottom: 1px solid var(--ec-line);
+  border-radius: 0; background: transparent;
+  padding: 0 2px; font-size: 14px; color: var(--ec-ink);
+}
+body .search-input:focus { outline: none; border-bottom-color: var(--ec-blue); }
+body .search-icon { display: none; }
+
+.group-content { display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 260px); overflow: auto; }
+body .group-item {
+  position: relative;
+  display: flex !important; align-items: center; justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--ec-line-soft);
+  background: transparent !important;
+  background-image: none !important;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+body .group-item:hover { background: var(--ec-fill) !important; }
+body .group-item.group-active { background: var(--ec-fill) !important; }
+body .group-item.group-active::before {
+  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px;
+  width: 2px; background: var(--ec-blue);
+}
+body .group-item h5 {
+  font-size: 15px !important; font-weight: 500 !important;
+  color: var(--ec-ink) !important; margin: 0 !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body .group-item .group-meta { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px; }
+body .group-item .group-meta p { display: none; }
+body .group-item .group-content-plan-count {
+  font-size: 12px; color: var(--ec-ink-3); margin: 0 !important;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+body .group-item .group-content-plan-count i, body .group-item .group-meta i { display: none; }
+.group-pagination { margin-top: 16px; font-size: 12px; color: var(--ec-ink-3); }
+body .ui-pagination .ui-page-link {
+  border: none; color: var(--ec-ink-2); background: transparent;
+  border-radius: 999px; padding: 6px 10px; font-size: 13px;
+}
+body .ui-pagination .ui-page.disabled .ui-page-link { opacity: .35; }
+
+/* ---------- 右侧：方案组详情 ---------- */
+#group-detail { padding: 0 !important; }
+.group-detail-header { margin-bottom: 8px; }
+.group-detail-header > div:first-child {
+  display: flex !important; align-items: flex-end; justify-content: space-between;
+  flex-wrap: wrap; gap: 20px; margin-bottom: 8px !important;
+}
+#active-group-name {
+  font-size: 48px !important; line-height: 1.08 !important;
+  letter-spacing: -.035em; font-weight: 600; margin: 0 !important;
+}
+.group-detail-header-meta { display: flex; align-items: center; gap: 20px; }
+#plan-count-container, .group-detail-header-meta > div {
+  font-size: 13px; color: var(--ec-ink-2);
+}
+.group-detail-header-meta i { display: none; }
+.group-detail-header-meta .ui-btn-group { display: flex; gap: 4px; }
+#active-group-description {
+  font-size: 17px !important; color: var(--ec-ink-2) !important;
+  margin: 12px 0 36px !important; font-weight: 400 !important;
+  max-width: 720px;
+}
+.group-detail-cards:empty { display: none; }
+
+.plan-header {
+  display: flex !important; align-items: center; gap: 24px;
+  padding-bottom: 16px; margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--ec-line);
+}
+.plan-header h2 {
+  font-size: 26px !important; font-weight: 600; letter-spacing: -.02em; margin: 0 !important;
+}
+.plat-search { flex: 1; max-width: 320px; margin: 0 !important; }
+.plan-header .ui-btn-group { margin-left: auto; }
+
+/* 批次栏 */
+.plan-batch-bar {
+  display: flex !important; align-items: center; gap: 16px;
+  padding: 14px 0 !important;
+  border-bottom: 1px solid var(--ec-line-soft);
+  font-size: 13px; color: var(--ec-ink-2);
+  margin-bottom: 20px !important;
+}
+.plan-batch-bar .ui-checkbox { accent-color: var(--ec-blue); }
+.plan-batch-bar .ui-btn { margin-left: 0 !important; }
+
+/* ---------- 方案卡片（B1 产品块） ---------- */
+#plan-content.plan-content {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 20px;
+  padding: 0 !important;
+  background: transparent !important;
+}
+body .plan-item {
+  display: flex; flex-direction: column; gap: 10px; max-width: 560px;
+  padding: 28px 28px 22px;
+  background: var(--ec-fill) !important;
+  border: none !important; border-radius: 16px !important;
+  box-shadow: none !important;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+body .plan-item:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,.06) !important; }
+body .plan-item-header {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0 !important;
+}
+body .plan-item-header .plan-select-label { margin-top: 4px; }
+body .plan-item .plan-select-checkbox { accent-color: var(--ec-blue); width: 16px; height: 16px; }
+body .plan-item-name {
+  font-size: 21px !important; line-height: 1.25 !important;
+  font-weight: 600 !important; letter-spacing: -.01em;
+  margin: 0 !important; color: var(--ec-ink) !important;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+body .plan-item-description {
+  font-size: 14px !important; color: var(--ec-ink-2) !important;
+  min-height: 22px; margin: 0 !important;
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.plan-item-metrics { display: flex; align-items: flex-end; gap: 28px; padding: 6px 0 2px; }
+.plan-metric { display: flex; flex-direction: column; gap: 2px; }
+.plan-metric-value {
+  font-size: 26px; font-weight: 600; letter-spacing: -.02em;
+  color: var(--ec-ink); font-variant-numeric: tabular-nums;
+}
+.plan-metric-main .plan-metric-value { font-size: 44px; line-height: 1.05; letter-spacing: -.03em; }
+.plan-metric-value.is-empty { font-size: 22px; color: var(--ec-ink-3); font-weight: 500; }
+.plan-metric-label { font-size: 12px; color: var(--ec-ink-3); }
+.plan-item-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: 12px; color: var(--ec-ink-3);
+}
+.plan-card-status:empty { display: none; }
+body .plan-item-updatedat { font-size: 12px !important; color: var(--ec-ink-3) !important; }
+body .plan-item-actions {
+  display: flex !important; align-items: center; gap: 4px;
+  padding-top: 10px; margin-top: 2px;
+  border-top: 1px solid var(--ec-line);
+  opacity: 1 !important; position: static !important;
+}
+body .plan-item-actions .plan-action-btn {
+  width: 30px; height: 30px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--ec-ink-2); background: transparent; border: none; font-size: 14px;
+}
+body .plan-item-actions .plan-action-btn:hover { background: #fff; color: var(--ec-ink); }
+body .plan-item-actions .plan-actions-spacer { display: none; }
+/* 保留原图标按钮，但把「查看报告/调整方案」做成文字链 */
+body .plan-item-actions .plan-view-btn, body .plan-item-actions .plan-to-params-btn {
+  width: auto; height: 30px; padding: 0 4px;
+  color: var(--ec-blue); font-size: 13px;
+}
+body .plan-item-actions .plan-view-btn:hover, body .plan-item-actions .plan-to-params-btn:hover { background: transparent; text-decoration: underline; }
+
+/* 空状态 */
+.plan-empty { grid-column: 1 / -1; padding: 80px 0; text-align: center; }
+.plan-empty-title { font-size: 24px; font-weight: 600; color: var(--ec-ink); margin-bottom: 8px; }
+.plan-empty-desc { font-size: 14px; color: var(--ec-ink-3); }
+
+/* ---------- 数据空间面板（沿用结构，简单对齐 B1） ---------- */
+body .workspace-container {
+  background: #fff !important; border-left: 1px solid var(--ec-line-soft) !important;
+  box-shadow: none !important;
+}
+body .workspace-container .card, body .workspace-container .list-group-item {
+  border-color: var(--ec-line-soft) !important; background: #fff !important;
+}
+
+/* ---------- 弹窗：轻量化（暂用 Bootstrap 行为，外观压平） ---------- */
+body .ui-dialog-content {
+  border: none !important; border-radius: 20px !important;
+  box-shadow: 0 24px 64px rgba(0,0,0,.18) !important;
+}
+body .ui-dialog-header, body .ui-dialog-footer { border-color: var(--ec-line-soft) !important; }
+body .ui-dialog-title { font-size: 21px; font-weight: 600; }
+body .ui-input, body .ui-select {
+  border: none; border-bottom: 1px solid var(--ec-line); border-radius: 0;
+  background: transparent; padding: 8px 2px; font-size: 15px;
+}
+body .ui-input:focus, body .ui-select:focus {
+  box-shadow: none; border-bottom-color: var(--ec-blue);
+}
+body .ui-label { font-size: 12px; color: var(--ec-ink-3); }
+
+/* 小屏兜底 */
+@media (max-width: 1100px) {
+  .wb-layout { grid-template-columns: 1fr; gap: 32px; padding: 24px; }
+  .wb-side { position: static; }
+  #active-group-name { font-size: 34px !important; }
+  body .plan-metric-main .plan-metric-value { font-size: 34px; }
+}
+
+/* 把「查看报告 / 调整方案」图标按钮显示为文字链 */
+body .plan-item-actions .plan-view-btn i,
+body .plan-item-actions .plan-to-params-btn i { display: none; }
+body .plan-item-actions .plan-view-btn::after { content: "查看报告"; }
+body .plan-item-actions .plan-to-params-btn::after { content: "调整方案"; }
+body .plan-item-actions .plan-view-btn,
+body .plan-item-actions .plan-to-params-btn { width: auto; padding: 0 4px; }
+/* 超宽屏（3440 级别）：放大标题与卡片数字，保持 B1 的「大字突出」 */
+@media (min-width: 2400px) {
+  #active-group-name { font-size: 64px !important; }
+  body .plan-metric-main .plan-metric-value { font-size: 54px; }
+  body .plan-item-name { font-size: 24px !important; }
+  body .plan-metric { gap: 4px; }
+  body .plan-item { padding: 32px 32px 24px; }
+  body .plan-header h2 { font-size: 30px !important; }
+  body .wb-empty-title { font-size: 56px; }
+  body .plan-batch-bar { font-size: 14px; }
+}
+/* 窄屏：方案卡单列，避免 360 最小宽度溢出 */
+@media (max-width: 700px) {
+  #plan-content.plan-content { grid-template-columns: 1fr !important; }
+}

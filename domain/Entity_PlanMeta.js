@@ -9,6 +9,7 @@ export class Entity_PlanMeta extends Entity_Base {
     #name;      // 方案名称 必须有
     #description; // 方案描述，可以为空字符串
     #enabled;   // 是否启用，布尔值：false（禁用），true（启用）
+    #summary;   // 计算摘要（保存参数/打开报告时缓存），可为 null：{ profit, revenue, totalCost, profitRate, costProfitRate, adReturnRate, orderCount, effectiveOrderCount, gmv, refundCost, refundProfit, computedAt }
 
 
     /**
@@ -29,12 +30,14 @@ export class Entity_PlanMeta extends Entity_Base {
         this.#name = ValidateUtils.stringNotEmptyAndWhitespace(dto.name);
         this.#description = dto.description ?? ''; // 默认为空字符串
         this.#enabled = ValidateUtils.extendedBooleanConverter(dto.enabled ?? false); // 默认不启用
+        this.#summary = dto.summary ?? null; // 计算摘要，默认为 null
     }
 
     get groupId() { return this.#groupId; }
     get name() { return this.#name; }
     get description() { return this.#description; }
     get enabled() { return this.#enabled; }
+    get summary() { return this.#summary; }
 
     set name(newName) {
         this.#name = ValidateUtils.stringNotEmptyAndWhitespace(newName, '方案名称（name）是必填项');
@@ -46,5 +49,10 @@ export class Entity_PlanMeta extends Entity_Base {
     }
     set enabled(isEnabled) {
         this.#enabled = ValidateUtils.extendedBooleanConverter(isEnabled);
+    }
+
+    set summary(value) {
+        this.#summary = value ?? null;
+        super.updateTime();
     }
 }

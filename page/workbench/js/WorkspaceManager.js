@@ -10,7 +10,7 @@ class WorkspaceManager {
 	#Repository_Workspace;
 	// DOM元素引用映射
 	#elements = {};
-	// Bootstrap模态框实例映射
+	// 模态框实例映射
 	#modals = {};
 	// 工作台数据对象
 	#workbenchData = {};
@@ -34,7 +34,7 @@ class WorkspaceManager {
 	 * 构造函数
 	 * @param {Object} options - 配置选项
 	 * @param {Object} options.elements - DOM元素引用映射
-	 * @param {Object} options.modals - Bootstrap模态框实例映射
+	 * @param {Object} options.modals - 模态框实例映射
 	 * @param {Object} options.workbenchData - 工作台数据对象
 	 * @param {Object} options.callbacks - 回调函数映射
 	 */
@@ -210,9 +210,9 @@ class WorkspaceManager {
                 <td>${workspace.updatedAt}</td>
                 <td>${workspace.backupAt || '-'}</td>
                     <td class="workspace-btn-group">
-                        <button class="btn btn-warning workspace-btn workspace-edit-btn">修改</button>
-                        <button class="btn btn-danger workspace-btn workspace-remove-btn">删除</button>
-                        <button class="btn btn-success workspace-btn workspace-activate-btn">激活</button>
+                        <button class="ui-btn ui-btn-warning workspace-btn workspace-edit-btn">修改</button>
+                        <button class="ui-btn ui-btn-danger workspace-btn workspace-remove-btn">删除</button>
+                        <button class="ui-btn ui-btn-success workspace-btn workspace-activate-btn">激活</button>
                     </td>
             `;
 			workspaceTableBody.appendChild(workspaceItem);

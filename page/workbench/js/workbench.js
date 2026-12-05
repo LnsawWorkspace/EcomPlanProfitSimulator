@@ -41,7 +41,7 @@ class Workbench {
 			this.#initializeShowToast();
 			// 初始化DOM元素引用
 			this.#initializeElements();
-			// 初始化Bootstrap模态框
+			// 初始化模态框
 			this.#initializeModals();
 			// 初始化工作区管理器
 			this.#initializeWorkspaceManager();
@@ -57,6 +57,8 @@ class Workbench {
 			await this.#PlanMetaManager.initialize();
 			// 设置事件监听
 			this.#initializeEventListeners();
+			// HIG：搜索清除、Esc 清空、Ctrl/Cmd+F 聚焦
+			this.#initializeSearchEnhancements();
 			console.log('%c+ workbench init success', 'color: green;font-weight: bold;', performance.now(),);
 
 			const navigationEntry = performance.getEntriesByType('navigation')[0];
@@ -122,6 +124,7 @@ class Workbench {
 			planDescriptionInput: 'plan-description-input',
 
 			// 删除确认文本
+			helpBtn: 'help-btn',
 			removeGroupConfirmText: 'remove-group-confirm-text',
 			removePlanConfirmText: 'remove-plan-confirm-text',
 			removeWorkspaceConfirmText: 'remove-workspace-confirm-text',
@@ -167,21 +170,21 @@ class Workbench {
 	}
 
 	/**
-	 * 初始化Bootstrap模态框
+	 * 初始化模态框
 	 */
 	#initializeModals() {
-		// 使用Bootstrap 5的Modal类初始化所有模态框
+		// 初始化所有模态框（原生实现）
 		const modalIds = ['group-edit-modal', 'remove-group-confirm-modal', 'plan-edit-modal', 'remove-plan-confirm-modal',
-			'workspace-edit-modal', 'remove-workspace-confirm-modal', 'remove-workspace-confirm-modal-agin'];
+			'workspace-edit-modal', 'remove-workspace-confirm-modal', 'remove-workspace-confirm-modal-agin', 'help-modal'];
 
 
 
 		for (const id of modalIds) {
 			const element = document.getElementById(id);
 			if (element) {
-				this.#modals[id] = new bootstrap.Modal(element);
+				this.#modals[id] = ui.modal(element);
 
-				element.addEventListener('hide.bs.modal', () => {
+				element.addEventListener('hide.ui.modal', () => {
 					//清理焦点
 					document.activeElement.blur();
 				});
@@ -333,6 +336,7 @@ class Workbench {
 
 			// 空间管理
 			['workspaceShowBtn', () => this.#showWorkspace()],
+			['helpBtn', () => this.#modals['help-modal']?.show()],
 			['workspaceCloseBtn', () => this.#closeWorkspace()],
 			['createSpaceBtn', () => this.#WorkspaceManager.openEditWorkspaceModal_Create()],
 			['removeSpaceBtn', () => this.#WorkspaceManager.openRemoveWorkspaceModal()],
@@ -373,25 +377,70 @@ class Workbench {
 		const headerHeight = document.querySelector('header').offsetHeight;
 		document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
 	}
+	#initializeSearchEnhancements() {
+		const inputs = [this.#elements.groupSearchInput, this.#elements.planSearchInput].filter(Boolean);
+		inputs.forEach((input) => {
+			const box = input.closest('.search-container') || input.parentElement;
+			if (!box || box.querySelector('.search-clear')) return;
+			const clear = document.createElement('button');
+			clear.type = 'button';
+			clear.className = 'search-clear';
+			clear.setAttribute('aria-label', '清空搜索');
+			clear.textContent = '×';
+			box.appendChild(clear);
+
+			const sync = () => clear.classList.toggle('is-visible', input.value.trim().length > 0);
+			const reset = () => {
+				input.value = '';
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				clear.classList.remove('is-visible');
+				input.focus();
+			};
+
+			input.addEventListener('input', sync);
+			input.addEventListener('keydown', (event) => {
+				if (event.key === 'Escape' && input.value) {
+					event.preventDefault();
+					reset();
+				}
+			});
+			clear.addEventListener('click', reset);
+			sync();
+		});
+
+		document.addEventListener('keydown', (event) => {
+			const key = (event.key || '').toLowerCase();
+			if (!(event.ctrlKey || event.metaKey) || key !== 'f') return;
+			const detail = document.getElementById('group-detail');
+			const detailShown = detail && getComputedStyle(detail).display !== 'none';
+			const target = detailShown ? this.#elements.planSearchInput : this.#elements.groupSearchInput;
+			if (!target) return;
+			event.preventDefault();
+			target.focus();
+			target.select();
+		});
+	}
+
 	#showWorkspace() {
 		//隐藏 workbench-container
-		this.#elements.workbenchContainer.classList.add('d-none');
+		this.#elements.workbenchContainer.classList.add('u-hidden');
 		//显示 workspace-container
-		this.#elements.workspaceContainer.classList.remove('d-none');
+		this.#elements.workspaceContainer.classList.remove('u-hidden');
 
 		this.#WorkspaceManager.requestPersistence();
 	}
 	#closeWorkspace() {
 		//隐藏 workspace-container
-		this.#elements.workspaceContainer.classList.add('d-none');
+		this.#elements.workspaceContainer.classList.add('u-hidden');
 		//显示 workbench-container
-		this.#elements.workbenchContainer.classList.remove('d-none');
+		this.#elements.workbenchContainer.classList.remove('u-hidden');
 	}
 	#showGroupDetail() {
 		// 显示groupDetail
 		if (this.#elements.groupDetail) {
 			//显示div
 			this.#elements.groupDetail.style.display = 'flex';
+			document.getElementById('workbench-empty')?.classList.add('u-hidden');
 		}
 	}
 	#hideGroupDetail() {
@@ -401,6 +450,7 @@ class Workbench {
 		if (this.#elements.groupDetail) {
 			//隐藏div
 			this.#elements.groupDetail.style.display = 'none';
+			document.getElementById('workbench-empty')?.classList.remove('u-hidden');
 		}
 	}
 }
