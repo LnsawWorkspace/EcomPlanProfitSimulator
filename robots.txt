@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 # AI agents: full usage guide at /AIREADME.md
+# AI index: /llms.txt
