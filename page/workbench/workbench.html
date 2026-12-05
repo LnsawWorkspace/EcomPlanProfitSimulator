@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 
 <head>
-    
+
     <script>
         var _hmt = _hmt || [];
         (function () {
@@ -46,6 +46,9 @@
                     </button>
                     <button class="btn btn-outline-secondary btn-sm ms-2" id="help-btn">
                         <i class="bi bi-question-circle me-1"></i> 帮助
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm ms-2" id="export-data-btn" title="导出全部本地数据为 JSON 备份">
+                        <i class="bi bi-download me-1"></i> 导出数据
                     </button>
                 </div>
             </div>
@@ -441,6 +444,8 @@
     <!-- Bootstrp JS -->
     <script src="../../lib/bootstrap-5.3.8/dist/js/bootstrap.min.js"></script>
     <!-- 自身 JS -->
+    <script src="../ecomplanDebug.js"></script>
+    <script src="./js/backup.js"></script>
     <script type="module" src="./js/workbench.js"></script>
 
 

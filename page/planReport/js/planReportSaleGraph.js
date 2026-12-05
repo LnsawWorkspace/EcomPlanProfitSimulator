@@ -139,7 +139,7 @@ class PlanReportSaleGraphManager {
                             document.getElementById('sale-graph-roi').value = this.#planParams.modelPlanParamsAdvertising.roi.toString();
                         }
                         document.getElementById('sale-graph-orderQuantity').value = this.#planParams.modelPlanParamsSale.payOrderQuantity.toString();
-                        
+
                         const initialSale = this.#planParams.modelPlanParamsSale.salePrice.toNumber();
                         // 开始 = 原先售价的0.5倍，结束 = 原先售价的1.5倍
                         document.getElementById('sale-graph-start').value = Math.max(0.01, initialSale * 0.5).toString();
@@ -371,7 +371,7 @@ class PlanReportSaleGraphManager {
             data: [
                 '利润',
                 '利润率',
-                '资本回报率',
+                '成本利润率',
                 '推广回报率',
                 '利润增长金额',
                 '利润增长率',
@@ -379,7 +379,7 @@ class PlanReportSaleGraphManager {
             selected: {
                 '利润': true,
                 '利润率': false,
-                '资本回报率': false,
+                '成本利润率': false,
                 '推广回报率': false,
                 '利润增长金额': false,
                 '利润增长率': true,
@@ -434,7 +434,7 @@ class PlanReportSaleGraphManager {
                     yAxisIndex: 1, // 使用右侧的Y轴
                 },
                 {
-                    name: '资本回报率',
+                    name: '成本利润率',
                     type: 'line',
                     smooth: true,
                     data: data.map(item => item.modelReportExt.资本回报率.toNumber()),

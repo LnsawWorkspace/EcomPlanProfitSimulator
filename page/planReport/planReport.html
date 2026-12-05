@@ -152,7 +152,7 @@
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="totalProfit">--</div>
                 <div class="stat-label">利润<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="该利润近似OP，即营业利润，但只是近似。它更偏向业务，是业务本身的利润，即该项业务带来的利润。"></i></div>
+                        data-bs-title="该项业务本身产生的利润 = 收入 − 总成本。只算与业务直接相关的收入与成本，不含所得税等财务口径的处理，因此不等于财务报表上的利润。"></i></div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="totalROI_Advertising">--</div>
@@ -161,8 +161,8 @@
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="totalROI_Business">--</div>
-                <div class="stat-label">资本回报率<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="利润/总成本"></i></div>
+                <div class="stat-label">成本利润率<i class="bi bi-info-circle" data-bs-toggle="tooltip"
+                        data-bs-title="利润 ÷ 总成本：每投入 1 元成本能赚回多少利润（单次投入的产出比，不含时间与周转维度，不是财务上的年化投资回报率）。"></i></div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="totalProfit_Per">--</div>
@@ -177,33 +177,35 @@
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="totalRefundProfit">--</div>
                 <div class="stat-label">利润损失<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="与0退款率相比，损失的利润。"></i></div>
+                        data-bs-title="把三段退款率全部按 0 再算一遍的利润 − 本方案利润。它包含退款带来的全部联动影响（少掉的收入、也少花的变动成本），不只是退掉的货款。"></i></div>
             </div>
 
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="ext_roi">--</div>
                 <div class="stat-label">ROI<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="GMV（付款金额）/广告成本"></i></div>
+                        data-bs-title="ROI 是参数页填的输入值：付款金额（GMV）/广告成本。它是你的预期假设，不是平台后台统计的 ROI，两者口径不同、不能直接比较。"></i></div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="ext_jroi">--</div>
                 <div class="stat-label">净ROI<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="销售额/广告成本"></i></div>
+                        data-bs-title="销售额 ÷（广告费 ×(1+推广税率)）：用含税销售额衡量广告投入产出。"></i></div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="ext_proi">--</div>
                 <div class="stat-label">广告收入占比<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="请查询：《中华人民共和国企业所得税法实施条例》第四十四条"></i></div>
+                        data-bs-title="广告费 ÷ 收入。占收入比例过高说明流量成本偏重，可对照右侧两张「调增」卡看税务影响。"></i></div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="ext_roi_15">--</div>
                 <div class="stat-label">15调增<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="请查询：《中华人民共和国企业所得税法实施条例》第四十四条"></i></div>
+                        data-bs-title="企业所得税口径：广告费超过当年营业收入 15% 的部分不得税前扣除。这里显示需要调增（不得扣除）的金额，不等于要补缴的税额。计算基数为本报告的收入（不含税）。"></i></div>
+                <div id="extraTax_15" style="font-size:11px;color:#6b7280;line-height:1.2;">--</div>
             </div>
             <div class="stat-card left-border primary">
                 <div class="stat-value primary" id="ext_roi_30">--</div>
                 <div class="stat-label">30调增<i class="bi bi-info-circle" data-bs-toggle="tooltip"
-                        data-bs-title="请查询：《中华人民共和国企业所得税法实施条例》第四十四条"></i></div>
+                        data-bs-title="企业所得税口径：广告费超过当年营业收入 30% 的部分不得税前扣除（化妆品、医药、饮料等部分行业适用 30%，以法规与主管税务机关认定为准）。显示的是需要调增的金额，不等于要补缴的税额。"></i></div>
+                <div id="extraTax_30" style="font-size:11px;color:#6b7280;line-height:1.2;">--</div>
             </div>
         </div>
 
@@ -250,40 +252,7 @@
             </div>
         </div>
 
-        <!-- 收入明细 -->
-        <div class="data-card" style="display: none;">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <div class="card-icon">
-                        <i class="bi bi-box-seam"></i>
-                    </div>
-                    <h4 class="card-title">收入明细</h4>
-                </div>
-                <div class="card-actions">
-                    <!-- 标题右边的位置，可以添加按钮-->
-                </div>
-            </div>
-            <div class="card-body-table">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th class="text-start">商品名称</th>
-                            <th class="text-end">GMV</th>
-                            <th class="text-end">收入</th>
-                            <th class="text-end">有效成本</th>
-                            <th class="text-end">毛利润</th>
-                            <th class="text-end">毛利率</th>
-                        </tr>
-                    </thead>
-                    <tbody id="Report_Container_Revenue">
-                        <!-- 数据将由JavaScript渲染 -->
-                    </tbody>
-                    <tfoot id="Report_Container_Revenue_Foot">
-                        <!-- 数据将由JavaScript渲染 -->
-                    </tfoot>
-                </table>
-            </div>
-        </div>
+        <!-- 收入明细：该表历史上从未被填充（且 display:none），已移除，避免误认为是数据缺失 -->
 
         <!-- 商品成本明细 -->
         <div class="data-card">
@@ -413,6 +382,7 @@
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
     <!-- 自身 JS -->
     <script src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" crossorigin="anonymous"></script>
+    <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReport.js"></script>
 </body>
 

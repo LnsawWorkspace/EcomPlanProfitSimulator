@@ -65,8 +65,8 @@ class PlanReportSaleGraphManager {
      */
     #initializeElements() {
         const elements_id = {
-            'saleAndVolume-graph-generate-btn': 'saleAndVolume-graph-generate-btn',
-            'saleAndVolume-graph-show-selected-btn': 'saleAndVolume-graph-show-selected-btn',
+            'roiVolume-graph-generate-btn': 'roiVolume-graph-generate-btn',
+            'roiVolume-graph-show-selected-btn': 'roiVolume-graph-show-selected-btn',
 
         };
         const element_class = {
@@ -88,8 +88,8 @@ class PlanReportSaleGraphManager {
         const clickListeners = new Map([
             // 没用showReport 而是用的 initPlanReport 是为了避免方案参数发生变化，因此需要重新获取方案参数
             // 不过这里需要用到url，如果url被编辑，会导致无法获取方案参数
-            ["saleAndVolume-graph-generate-btn", () => { this.#refreshReport(); }],
-            ["saleAndVolume-graph-show-selected-btn", () => { this.Echarts.setOptions(); }]
+            ["roiVolume-graph-generate-btn", () => { this.#refreshReport(); }],
+            ["roiVolume-graph-show-selected-btn", () => { this.Echarts.setOptions(); }]
         ]);
 
         for (const [elementKey, handler] of clickListeners) {
@@ -286,7 +286,7 @@ class PlanReportSaleGraphManager {
             // 这行代码忘记是干嘛的了，但是不报错。很神奇，先留着，不要乱动。
             echarts.registerTransform(ecStat.transform.histogram);
             if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('saleAndVolume-graph-container'));
+                this.ECharts = echarts.init(document.getElementById('roiVolume-graph-container'));
             }
             // 指定图表的配置项和数据
             let option = {
@@ -369,7 +369,7 @@ class PlanReportSaleGraphManager {
         },
         Loading: function () {
             if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('saleAndVolume-graph-container'));
+                this.ECharts = echarts.init(document.getElementById('roiVolume-graph-container'));
             }
             // 指定图表的配置项和数据
             let option = {

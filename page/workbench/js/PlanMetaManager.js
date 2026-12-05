@@ -123,6 +123,7 @@ class PlanMetaManager {
 			// 创建方案卡片元素
 			const planItem = document.createElement('div');
 			planItem.className = 'plan-item';
+			planItem.dataset.planId = plan.id;
 			planItem.innerHTML = `
 			<div class="plan-item-header">
 				<h3 class="plan-item-name">${plan.name}</h3>

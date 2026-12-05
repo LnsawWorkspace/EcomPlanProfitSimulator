@@ -278,12 +278,12 @@ class PlanReportSaleGraphManager {
             data: [
                 '利润',
                 '利润率',
-                '资本回报率',
+                '成本利润率',
             ],
             selected: {
                 '利润': true,
                 '利润率': false,
-                '资本回报率': false,
+                '成本利润率': false,
             }
         },
         legendAdd: function (data) {
@@ -335,7 +335,7 @@ class PlanReportSaleGraphManager {
                     yAxisIndex: 1, // 使用右侧的Y轴
                 },
                 {
-                    name: '资本回报率',
+                    name: '成本利润率',
                     type: 'line',
                     smooth: true,
                     data: data.map(item => item.modelReportExt.资本回报率.toNumber()),

@@ -18,8 +18,8 @@ import { Model_PlanParams_Refund } from '../domain/plan/Model_PlanParams_Refund.
 export class SimulationCore {
 
     /**
-     * 
-     * @param {Entity_PlanParams} entity 
+     *
+     * @param {Entity_PlanParams} entity
      * @returns {any}
      */
     runSimulation(entity) {
@@ -137,6 +137,8 @@ export class SimulationCore {
             report.收入_原始差额 = report.收入_退款前.minus(report.收入_退款后).minus(report.收入_售前损失.plus(report.收入_售中损失).plus(report.收入_售后损失), 4);
             report.收入_退款后 = report.收入_退款后.plus(report.收入_原始差额);
         } else {
+            // 多税率分摊分支：单件销售额仍然等于售价，供「每单支出/部分订单支出 基于售价」读取
+            report.销售金额_单 = entity_params.modelPlanParamsSale.salePrice;
             // 计算用来分配销售额的商品总成本或总公允价值
             let totalCost = null;
             if (entity_params.modelPlanParamsSale.method === 'cost') {
@@ -613,8 +615,10 @@ export class SimulationCore {
         总成本 = 总成本.plus(entity_report.modelReportAdvertising.广告费用_有效成本);
         report.总成本 = 总成本;
         report.利润 = entity_report.modelReportSalesRevenue.收入_退款后.minus(总成本, 4);
-        report.利润率 = new Percentage(report.利润.dividedBy(entity_report.modelReportSalesRevenue.收入_退款后, 8).value);
-        report.资本回报率 = new Percentage(report.利润.dividedBy(总成本, 8).value);
+        const __收入_退款后 = entity_report.modelReportSalesRevenue.收入_退款后;
+        // 分母为 0 时不做除法，避免 NaN% / Infinity% 泄漏到页面
+        report.利润率 = __收入_退款后.isZero() ? new Percentage(0) : new Percentage(report.利润.dividedBy(__收入_退款后, 8).value);
+        report.资本回报率 = 总成本.isZero() ? new Percentage(0) : new Percentage(report.利润.dividedBy(总成本, 8).value);
         if (!entity_report.modelReportAdvertising.广告费用_有效成本.isZero()) {
             report.推广回报率 = new Percentage(report.利润.dividedBy(entity_report.modelReportAdvertising.广告费用_有效成本, 8).value);
         }
@@ -643,6 +647,14 @@ export class SimulationCore {
             report.广告抵扣调增金额_15 = new Money(Math.max(new Money(0, 4), entity_report.modelReportAdvertising.广告费用_有效成本.minus(report.广告抵扣上限_15, 4)), 4);
             report.广告抵扣调增金额_30 = new Money(Math.max(new Money(0, 4), entity_report.modelReportAdvertising.广告费用_有效成本.minus(report.广告抵扣上限_30, 4)), 4);
 
+        } else {
+            // 广告费为 0：扩展字段兜底，避免报告页读 undefined 抛错导致整页渲染中断
+            report.净ROI = new Money(0, 4);
+            report.广告花费占收入百分比 = new Percentage(0, 4);
+            report.广告抵扣上限_15 = new Money(0, 4);
+            report.广告抵扣上限_30 = new Money(0, 4);
+            report.广告抵扣调增金额_15 = new Money(0, 4);
+            report.广告抵扣调增金额_30 = new Money(0, 4);
         }
 
 
@@ -685,16 +697,16 @@ export class SimulationCore {
         entity = Entity_PlanParams.parse(entity.toSerializable());
         entity.modelPlanParamsRefund = new Model_PlanParams_Refund({
             id: crypto.randomUUID(),
-            refundBefRate: new Percentage(0),
-            refundIngRate: new Percentage(0),
-            refundAftRate: new Percentage(0),
+            refundBefPer: 0,
+            refundIngPer: 0,
+            refundAftPer: 0,
         });
-        // 太绕了，想来想去想不明白到底要不要也改成0，理论上应该也改成0，但好像不需要，这个地方的逻辑和其他地方的逻辑好像不太一样。
-        // 加上和没加上的结果都差不多，区别是一个是正常支付出去的，一个是损失出去的。
+        // 部分订单支出用的是它自己的一套退款率，与方案级退款率相互独立；
+        // 零退款对照里也必须把它清零，否则这部分费用仍带着退款损失，「利润损失」会被低估。
         entity.modelPlanParamsExpenseMNPerOrder?.forEach((item) => {
-            item.refundBefRate = new Percentage(0);
-            item.refundIngRate = new Percentage(0);
-            item.refundAftRate = new Percentage(0);
+            item.refundBefPer = 0;
+            item.refundIngPer = 0;
+            item.refundAftPer = 0;
         });
         // console.log('%c  + start Simulation:', "color: green", performance.now());
         entity.modelPlanParamsSale.quantityPattern = 'real';
@@ -717,19 +729,19 @@ export class SimulationCore {
 
     /**
      * 关于退款损失
-     * 
+     *
      * 之前的退款损失是没问题的，现在说的退款损失是另外的一个角度。
      * 一个订单退款了，其损失并不是损失了一些成本（支付了成本但是没有收入）
      * 比如说 退款了 损失了包装费2块钱
      * 实际上 损失的不只是2块钱
      * 因为如果这个订单没有退款，那么这个订单还会产生收入
-     * 
+     *
      * 那么，怎么计算这个损失呢？
      * 收入部分好处理，直接算退款的这部分订单的收入是多少就行
      * 其他的部分怎么处理呢？
      * 实际上，我应该按照退款率是0的算一次，然后得出来一个结果。这个就是最理想的结果
      * 然后用这个结果的利润减去实际的利润，就是损失的利润
-     * 
+     *
      * 损失的利润 = 理想利润 - 实际利润 视为退款损失（利润层面的损失）。
      */
 

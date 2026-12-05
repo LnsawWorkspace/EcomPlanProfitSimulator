@@ -440,7 +440,7 @@ class PlanReportRoiGraphManager {
             data: [
                 '利润',
                 '利润率',
-                '资本回报率',
+                '成本利润率',
                 '推广回报率',
                 '利润增长金额',
                 '利润增长率',
@@ -448,7 +448,7 @@ class PlanReportRoiGraphManager {
             selected: {
                 '利润': true,
                 '利润率': false,
-                '资本回报率': false,
+                '成本利润率': false,
                 '推广回报率': false,
                 '利润增长金额': false,
                 '利润增长率': true,
@@ -506,7 +506,7 @@ class PlanReportRoiGraphManager {
                     yAxisIndex: 1, // 利润增长率使用第二个y轴
                 },
                 {
-                    name: '资本回报率',
+                    name: '成本利润率',
                     type: 'line',
                     smooth: true,
                     data: data.map(item => item.modelReportExt.资本回报率.toNumber()),
@@ -617,17 +617,17 @@ class PlanReportRoiGraphManager {
             const d = data.EchartsExt.intervalOrderProfitDemandDecrease;
 
             const areas = [
-                { key: '利润增长率10+', name: '严重(+10%)', color: 'rgba(255, 0, 0, 0.3)', start: 0, end: this.series_areas_helper(data, d, 0) },
-                { key: '利润增长率10', name: '不良(+6%)', color: 'rgba(255, 69, 0, 0.3)', start: d.利润增长率10, end: this.series_areas_helper(data, d, 1) },
-                { key: '利润增长率8', name: '待改进(+4%)', color: 'rgba(255, 165, 0, 0.3)', start: d.利润增长率8, end: this.series_areas_helper(data, d, 2) },
-                { key: '利润增长率6', name: '一般(+2%)', color: 'rgba(255, 215, 0, 0.3)', start: d.利润增长率6, end: this.series_areas_helper(data, d, 3) },
-                { key: '利润增长率4', name: '良好(+1%)', color: 'rgba(173, 255, 47, 0.3)', start: d.利润增长率4, end: this.series_areas_helper(data, d, 4) },
-                { key: '利润增长率2', name: '优秀(+0%)', color: 'rgba(50, 205, 50, 0.3)', start: d.利润增长率2, end: this.series_areas_helper(data, d, 5) },
+                { key: '利润增长率10+', name: '≥10%', color: 'rgba(255, 0, 0, 0.3)', start: 0, end: this.series_areas_helper(data, d, 0) },
+                { key: '利润增长率10', name: '6%~10%', color: 'rgba(255, 69, 0, 0.3)', start: d.利润增长率10, end: this.series_areas_helper(data, d, 1) },
+                { key: '利润增长率8', name: '4%~6%', color: 'rgba(255, 165, 0, 0.3)', start: d.利润增长率8, end: this.series_areas_helper(data, d, 2) },
+                { key: '利润增长率6', name: '2%~4%', color: 'rgba(255, 215, 0, 0.3)', start: d.利润增长率6, end: this.series_areas_helper(data, d, 3) },
+                { key: '利润增长率4', name: '1%~2%', color: 'rgba(173, 255, 47, 0.3)', start: d.利润增长率4, end: this.series_areas_helper(data, d, 4) },
+                { key: '利润增长率2', name: '0~1%', color: 'rgba(50, 205, 50, 0.3)', start: d.利润增长率2, end: this.series_areas_helper(data, d, 5) },
                 // 理论上是不会有卓越的存在，但是代码要保留。
                 // 因为之前是单量增量的计算，当时是可以出现卓越的。
                 // 万一之后要用到，还能看一眼，不然又得费脑子。
                 // 本质上它是来收尾的。只不过在这里，优秀的那个就已经在事实上收尾了。
-                { key: '利润增长率0', name: '卓越(+0)', color: 'rgba(0, 128, 0, 0.3)', start: d.利润增长率0, end: data.length - 1 }
+                { key: '利润增长率0', name: '末段', color: 'rgba(0, 128, 0, 0.3)', start: d.利润增长率0, end: data.length - 1 }
             ]
                 .filter(g => g.start !== -1)                // -1 就整段不要
                 .filter(g => g.start < g.end)               // start>=end 就整段不要

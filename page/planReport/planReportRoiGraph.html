@@ -36,6 +36,11 @@
         <div class="container report-container header-content">
             <h1 class="header-title">ROI曲线图</h1>
             <p class="header-subtitle main-title"></p>
+            <p class="text-muted mb-0" style="font-size:12px;line-height:1.4;">
+                色带 = <strong>ROI 每提高一个步进（默认 0.1）时，利润大约还能增加百分之多少</strong>：
+                左边数值大（提升空间大），右边数值小（接近饱和）。ROI 越高越难提升、也要成本，<strong>右侧不必强行再提</strong>；
+                能不能做以「利润是否为正 / 保本 ROI」为准。
+            </p>
         </div>
     </header>
 
@@ -96,6 +101,7 @@
     <script src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/echarts-stat@1.2.0/dist/ecStat.min.js"
         integrity="sha256-/xLj3SToEeldrxH0s+kpBkAD5sMwo2A8UtLmUppqV4s=" crossorigin="anonymous"></script>
+    <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReportRoiGraph.js"></script>
 </body>
 

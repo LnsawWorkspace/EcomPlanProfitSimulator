@@ -203,6 +203,7 @@ class WorkspaceManager {
 		filteredWorkspaces.forEach(workspace => {
 			// 创建工作区卡片元素
 			const workspaceItem = document.createElement('tr');
+			workspaceItem.dataset.workspaceId = workspace.id;
 			workspaceItem.innerHTML = `
                 <td>${workspace.name}</td>
                 <td>${workspace.description || '-'}</td>

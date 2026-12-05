@@ -50,7 +50,7 @@ export class Model_PlanParams_Expense_MNPerOrder extends Model_PlanParams_Expens
             refundBefRec: dto.refundBefRec.value,
             refundIngRec: dto.refundIngRec.value,
             refundAftRec: dto.refundAftRec.value,
-            
+
             orderPer: dto.orderPer.value,
             refundBefPer: dto.refundBefPer.value,
             refundIngPer: dto.refundIngPer.value,
@@ -64,5 +64,26 @@ export class Model_PlanParams_Expense_MNPerOrder extends Model_PlanParams_Expens
     get refundIngPer() { return this.#refundIngPer; }
     get refundAftPer() { return this.#refundAftPer; }
     get refundTotalPer() { return this.#refundTotalPer; }
+
+    // 重新汇总三段退款比例（零退款对照 #run0Refund 会把三项都设为 0，必须同步更新合计）
+    #updateTotalPer() {
+        this.#refundTotalPer = this.#refundBefPer.plus(this.#refundIngPer).plus(this.#refundAftPer, { min: 0, max: 1 });
+    }
+
+    // Setters（原先缺失：零退款对照设置 refundBefPer 等无效，导致"利润损失"低估）
+    set refundBefPer(value) {
+        this.#refundBefPer = new Percentage(value, { min: 0, max: 1 });
+        this.#updateTotalPer();
+    }
+
+    set refundIngPer(value) {
+        this.#refundIngPer = new Percentage(value, { min: 0, max: 1 });
+        this.#updateTotalPer();
+    }
+
+    set refundAftPer(value) {
+        this.#refundAftPer = new Percentage(value, { min: 0, max: 1 });
+        this.#updateTotalPer();
+    }
 
 }
