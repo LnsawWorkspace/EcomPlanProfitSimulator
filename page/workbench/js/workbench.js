@@ -59,6 +59,7 @@ class Workbench {
 			this.#initializeEventListeners();
 			// HIG：搜索清除、Esc 清空、Ctrl/Cmd+F 聚焦
 			this.#initializeSearchEnhancements();
+			this.#initializeStickyGroupHeader();
 			console.log('%c+ workbench init success', 'color: green;font-weight: bold;', performance.now(),);
 
 			const navigationEntry = performance.getEntriesByType('navigation')[0];
@@ -376,6 +377,134 @@ class Workbench {
 		//计算header标签的高度
 		const headerHeight = document.querySelector('header').offsetHeight;
 		document.documentElement.style.setProperty('--header-height', `${headerHeight}px`);
+	}
+	// 方案组标题合并吸顶：滚动后出现一条 58px 的组名 + 方案操作条
+	#initializeStickyGroupHeader() {
+		const bar = document.getElementById("group-compact-bar");
+		const main = document.querySelector(".wb-main");
+		const detail = document.getElementById("group-detail");
+		if (!bar || !main || !detail) return;
+		const nameEl = document.getElementById("gcb-name");
+		const metaEl = document.getElementById("gcb-meta");
+		const sourceName = document.getElementById("active-group-name");
+		const sourceCount = document.getElementById("active-group-plan-count");
+		const compactSearch = document.getElementById("gcb-search");
+		const planSearch = document.getElementById("plan-search");
+		let compact = false;
+		let planComposing = false;
+		let compactComposing = false;
+		let pendingCompactFocus = false;
+		const focusCompactSearch = () => {
+			if (!compactSearch) return;
+			compactSearch.focus();
+			const end = compactSearch.value.length;
+			try { compactSearch.setSelectionRange(end, end); } catch (e) { }
+		};
+
+		const sync = () => {
+			if (nameEl) nameEl.textContent = sourceName?.textContent.trim() || "方案组";
+			if (metaEl) metaEl.textContent = `${sourceCount?.textContent.trim() || "0"} 个方案`;
+		};
+
+		const setCompact = (next) => {
+			if (next === compact) return;
+			compact = next;
+			bar.hidden = !next;
+			document.body.classList.toggle("wb-head-compact", next);
+			if (next) {
+				sync();
+				// 用户在原来的搜索框里搜索时，把焦点安全交给吸顶搜索框
+				if (planSearch && document.activeElement === planSearch) {
+					compactSearch.value = planSearch.value;
+					if (planComposing) pendingCompactFocus = true;
+					else focusCompactSearch();
+				}
+			}
+		};
+
+		const update = () => {
+			// 每次评估都同步“搜索中”状态，保证吸顶出现时原头部一定被隐藏
+			syncSearching();
+			// 中文输入法组合过程中不要切换吸顶，避免打断拼音组合
+			if (planSearch && document.activeElement === planSearch && planComposing) return;
+			const detailVisible = detail && getComputedStyle(detail).display !== "none";
+			if (!detailVisible || document.body.classList.contains("is-selection-mode")) { setCompact(false); return; }
+			// 在吸顶条里搜索时，过滤后内容变短会让 scrollTop 回落，必须保持吸顶条可见
+			const searching = compactSearch && compactSearch.value.trim() !== "";
+			if (searching) { if (!compact) setCompact(true); return; }
+			const y = main.scrollTop;
+			// 原组标题完全滚出视口后才出现吸顶条；向上滚到标题即将出现前就收起
+			if (!compact && y > 260) setCompact(true);
+			else if (compact && y < 180) setCompact(false);
+		};
+
+		main.addEventListener("scroll", update, { passive: true });
+		new MutationObserver(update).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+		new MutationObserver(() => { if (compact) sync(); }).observe(sourceName || detail, { childList: true, subtree: true, characterData: true });
+
+		// 搜索同步：两边任一输入都写回主搜索框
+		const syncSearching = () => {
+			document.body.classList.toggle("wb-searching", !!(compactSearch && compactSearch.value.trim()));
+		};
+		const focusPlanList = () => {
+			const planContent = document.getElementById("plan-content");
+			if (!planContent) return;
+			const mainRect = main.getBoundingClientRect();
+			const contentTop = planContent.getBoundingClientRect().top;
+			main.scrollTop += contentTop - (mainRect.top + 58);
+		};
+		const handleCompactSearch = () => {
+			syncSearching();
+			if (!planSearch) return;
+			planSearch.value = compactSearch.value;
+			planSearch.dispatchEvent(new Event("input", { bubbles: true }));
+			if (!compactSearch.value.trim()) {
+				// 清空搜索：回到顶部并收起吸顶条，恢复原标题与焦点
+				main.scrollTop = 0;
+				setCompact(false);
+				requestAnimationFrame(() => {
+					planSearch.focus();
+					const end = planSearch.value.length;
+					try { planSearch.setSelectionRange(end, end); } catch (e) { }
+				});
+				return;
+			}
+			requestAnimationFrame(focusPlanList);
+		};
+		compactSearch?.addEventListener("compositionstart", () => { compactComposing = true; });
+		compactSearch?.addEventListener("compositionend", () => {
+			compactComposing = false;
+			handleCompactSearch();
+		});
+		compactSearch?.addEventListener("input", () => {
+			if (compactComposing) return;
+			handleCompactSearch();
+		});
+		planSearch?.addEventListener("compositionstart", () => { planComposing = true; });
+		planSearch?.addEventListener("compositionend", () => {
+			planComposing = false;
+			if (compactSearch) compactSearch.value = planSearch.value;
+			if (pendingCompactFocus && compact) {
+				pendingCompactFocus = false;
+				focusCompactSearch();
+			}
+			// 组合结束再次评估是否该进入吸顶，并交接焦点
+			update();
+		});
+		planSearch?.addEventListener("input", () => {
+			if (planComposing) return;
+			if (compactSearch && compactSearch.value !== planSearch.value) compactSearch.value = planSearch.value;
+			syncSearching();
+		});
+		const forward = (id, targetId) => {
+			document.getElementById(id)?.addEventListener("click", () => document.getElementById(targetId)?.click());
+		};
+		forward("gcb-select", "plan-select-mode-btn");
+		forward("gcb-create", "create-plan-btn");
+		forward("gcb-modify", "modify-group-btn");
+		forward("gcb-remove", "remove-group-btn");
+
+		update();
 	}
 	#initializeSearchEnhancements() {
 		const inputs = [this.#elements.groupSearchInput, this.#elements.planSearchInput].filter(Boolean);

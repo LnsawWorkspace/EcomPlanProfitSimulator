@@ -131,6 +131,21 @@
 
                 <!-- 右侧内容区 -->
                 <section class="wb-main">
+                    <div id="group-compact-bar" class="group-compact-bar" hidden>
+                        <div class="gcb-inner">
+                            <span class="gcb-name" id="gcb-name"></span>
+                            <span class="gcb-meta" id="gcb-meta"></span>
+                            <label class="gcb-search">
+                                <i class="bi bi-search"></i>
+                                <input type="text" id="gcb-search" placeholder="搜索方案名称..." aria-label="搜索方案名称">
+                            </label>
+                            <button type="button" class="gcb-btn" id="gcb-select">选择</button>
+                            <button type="button" class="gcb-btn gcb-primary" id="gcb-create">＋ 新建方案</button>
+                            <span class="gcb-sep gcb-extra"></span>
+                            <button type="button" class="gcb-btn gcb-muted gcb-extra" id="gcb-modify">修改</button>
+                            <button type="button" class="gcb-btn gcb-muted gcb-extra" id="gcb-remove">删除</button>
+                        </div>
+                    </div>
                     <div id="workbench-empty" class="wb-empty">
                         <div class="wb-empty-title">开始你的第一次推演</div>
                         <div class="wb-empty-desc">从左侧选择一个方案组；还没有的话，点左侧「新建」创建方案组，再建方案、填参数。</div>

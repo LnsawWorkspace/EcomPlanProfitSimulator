@@ -828,3 +828,133 @@ body .plan-toolbar {
 }
 /* 方案组条目不压缩，超出时由左栏滚动 */
 body .wb-side > #group-content .group-item { flex: 0 0 auto; }
+/* ============================================================
+   隐藏工作台滚动条（保留滚动能力）
+   ============================================================ */
+body .wb-main,
+body .wb-side > #group-content {
+  scrollbar-width: none;          /* Firefox */
+  -ms-overflow-style: none;      /* IE / Edge */
+  scrollbar-gutter: auto !important;
+}
+body .wb-main::-webkit-scrollbar,
+body .wb-side > #group-content::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+/* ============================================================
+   方案组标题合并吸顶条（滚动后出现）
+   ============================================================ */
+#group-compact-bar {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 40;
+}
+#group-compact-bar[hidden] { display: none !important; }
+.gcb-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 255, 255, .94);
+  backdrop-filter: saturate(180%) blur(18px);
+  border-bottom: 1px solid var(--ec-line-soft, #E8E8ED);
+}
+.gcb-name {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+.gcb-meta { font-size: 11px; color: #86868B; white-space: nowrap; }
+.gcb-search {
+  margin-left: auto;
+  flex: 0 1 200px;
+  min-width: 120px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #F5F5F7;
+  color: #86868B;
+}
+.gcb-search .bi { font-size: 12px; }
+.gcb-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  color: #1D1D1F;
+}
+.gcb-search input::placeholder { color: #86868B; }
+.gcb-search:focus-within { background: #fff; box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px #0071E3; }
+.gcb-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  color: #6E6E73;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gcb-btn:hover { background: #F5F5F7; color: #1D1D1F; }
+.gcb-primary { background: #0071E3; color: #fff; }
+.gcb-primary:hover { background: #0077ED; color: #fff; }
+.gcb-muted { color: #86868B; }
+.gcb-muted:hover { color: #D70015; }
+.gcb-sep { width: 1px; height: 18px; background: #D2D2D7; flex: 0 0 auto; }
+
+/* 吸顶条出现时，原来的方案工具栏不再重复吸顶 */
+body.wb-head-compact .plan-toolbar { position: static !important; }
+
+@media (max-width: 1400px) {
+  .gcb-extra { display: none; }
+  .gcb-search { flex-basis: 160px; }
+  .gcb-name { max-width: 220px; }
+}
+@media (max-width: 1100px) {
+  .gcb-meta { display: none; }
+  .gcb-name { max-width: 160px; }
+}
+
+/* 让吸顶条贴住 appbar 底部：把布局顶部留白移到内容内部 */
+body .wb-layout { padding-top: 0 !important; }
+body .wb-side { padding-top: 28px; }
+body #workbench-empty,
+body #group-detail { margin-top: 28px; }
+/* 吸顶条搜索时给内容保底高度，防止结果变少后滚动位置被夹回顶部 */
+body.wb-head-compact.wb-searching #plan-content { min-height: calc(100vh - 64px); }
+/* 保底高度不能让单张方案卡被拉满：从顶部排列 */
+body.wb-head-compact.wb-searching #plan-content {
+  align-content: start !important;
+  grid-auto-rows: max-content;
+}
+/* 吸顶搜索时：隐藏原组标题/描述/工具栏，只留吸顶条，避免滚动时重复出现 */
+body.wb-head-compact.wb-searching .group-detail-header,
+body.wb-head-compact.wb-searching #active-group-description,
+body.wb-head-compact.wb-searching .group-detail-cards,
+body.wb-head-compact.wb-searching .plan-toolbar { display: none !important; }
+body.wb-head-compact.wb-searching #group-detail { margin-top: 0 !important; }
+body.wb-head-compact.wb-searching #plan-content {
+  padding-top: 58px !important;
+  box-sizing: border-box;
+}
