@@ -30,6 +30,27 @@
     <link rel="stylesheet" href="../public.css">
     <!-- 自定义样式 -->
     <link rel="stylesheet" href="./css/workbench.css">
+    <style>
+        /* 方案勾选（汇总报告）相关布局 */
+        .plan-batch-bar {
+            border-bottom: 1px dashed #e5e7eb;
+            padding-bottom: .5rem;
+        }
+        .plan-item-header {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+        }
+        .plan-item-header .plan-item-name {
+            margin-bottom: 0;
+            flex: 1 1 auto;
+        }
+        .plan-item-header .plan-select-label {
+            display: inline-flex;
+            align-items: center;
+            flex: 0 0 auto;
+        }
+    </style>
 </head>
 
 <body class="bg-gray-50">
@@ -168,6 +189,19 @@
                                         <i class="bi bi-plus me-1"></i> 新建方案
                                     </button>
                                 </div>
+                            </div>
+
+                            <!-- 方案勾选 + 汇总报告入口 -->
+                            <div class="plan-batch-bar d-flex align-items-center flex-wrap gap-2 mb-2">
+                                <label class="form-check-label small mb-0" title="全选当前方案组的方案">
+                                    <input type="checkbox" id="plan-select-all" class="form-check-input me-1"> 全选本组
+                                </label>
+                                <span id="plan-selected-hint" class="small text-muted">已选 0 个方案（可跨方案组，不跨数据空间）</span>
+                                <button class="btn btn-link btn-sm p-0 ms-1 d-none" id="plan-clear-selection-btn">清空选择</button>
+                                <span class="ms-auto"></span>
+                                <button class="btn btn-outline-primary btn-sm" id="plan-summary-btn" disabled>
+                                    <i class="bi bi-table me-1"></i> 查看汇总报告
+                                </button>
                             </div>
 
                             <div id="plan-content" class="plan-content">

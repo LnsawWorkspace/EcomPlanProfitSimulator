@@ -23,6 +23,7 @@
 | 工作台 | `/page/workbench/workbench.html` |
 | 推演参数 | `/page/planParams/planParams.html?workspaceId=&groupId=&planId=` |
 | 利润报告 | `/page/planReport/planReport.html?workspaceId=&groupId=&planId=` |
+| 汇总报告 | `/page/planReport/planReportSummary.html?workspaceId=&planIds=id1,id2`（工作台勾选方案→查看汇总报告；可跨方案组、不跨数据空间；含 13 卡片、汇总瀑布图、成本结构/退款损失矩形图、按组小计、按方案明细、商品/赠品/运营成本明细表） |
 | 报告 JSON | 同上，加 `&format=json`（输出结构化 DTO，供程序读取） |
 | 6 张分析图 | `/page/planReport/planReport{Roi,Sale,Volume,SaleVolume,RoiSale,RoiVolume}Graph.html?同三参数` |
 
