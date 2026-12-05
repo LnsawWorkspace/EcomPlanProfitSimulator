@@ -2,11 +2,21 @@
 <html lang="zh-CN">
 
 <head>
+    <script>
+        var _hmt = _hmt || [];
+        (function () {
+            var hm = document.createElement("script");
+            hm.src = "https://hm.baidu.com/hm.js?1e33d8e2b14ab52956c65a4780956f07";
+            var s = document.getElementsByTagName("script")[0];
+            s.parentNode.insertBefore(hm, s);
+        })();
+    </script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
-    <meta name="description" content="电商商品利润计算器，帮助您快速计算商品利润，优化电商业务。">
-    <title>电商商品利润计算器-方案报告</title>
+    <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
+    <title>全场景单品推演-方案报告</title>
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
         crossorigin="anonymous">
@@ -26,6 +36,11 @@
         <div class="container report-container header-content">
             <h1 class="header-title">ROI曲线图</h1>
             <p class="header-subtitle main-title"></p>
+            <p class="text-muted mb-0" style="font-size:12px;line-height:1.4;">
+                色带 = <strong>ROI 每提高一个步进（默认 0.1）时，利润大约还能增加百分之多少</strong>：
+                左边数值大（提升空间大），右边数值小（接近饱和）。ROI 越高越难提升、也要成本，<strong>右侧不必强行再提</strong>；
+                能不能做以「利润是否为正 / 保本 ROI」为准。
+            </p>
         </div>
     </header>
 
@@ -52,6 +67,9 @@
                         placeholder="请输入售价">
                 </div>
             </div>
+            <!-- 步进之后有时间了改成 下拉框，只能选 0.1 0.05 0.02 0.01 0.005 0.002 0.001 0.0005 0.0002 0.0001-->
+            <!-- 或者考虑 根据start和end，提供合适的步进选项，可以在触发下拉事件时动态生成 -->
+            <!-- 同时，当start和end变化时，也需要动态调整步进选项，如果范围不合适，下拉框应该变为，请选择步进，或者之间选择一个默认的合适步进 -->
             <div class="col-md-3">
                 <div class="input-group">
                     <span class="input-group-text">步进</span>
@@ -66,7 +84,7 @@
             </div>
             <div class="col-md-3">
                 <div class="input-group">
-                    <button id="roi-graph-generate-btn" class="form-control btn btn-primary">重新生成曲线图</button>
+                    <button id="roi-graph-generate-btn" class="form-control btn btn-primary">重新生成分析图</button>
                 </div>
 
             </div>
@@ -83,6 +101,7 @@
     <script src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/echarts-stat@1.2.0/dist/ecStat.min.js"
         integrity="sha256-/xLj3SToEeldrxH0s+kpBkAD5sMwo2A8UtLmUppqV4s=" crossorigin="anonymous"></script>
+    <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReportRoiGraph.js"></script>
 </body>
 

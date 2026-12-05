@@ -18,8 +18,8 @@ import { Model_PlanParams_Refund } from '../domain/plan/Model_PlanParams_Refund.
 export class SimulationCore {
 
     /**
-     * 
-     * @param {Entity_PlanParams} entity 
+     *
+     * @param {Entity_PlanParams} entity
      * @returns {any}
      */
     runSimulation(entity) {
@@ -137,6 +137,8 @@ export class SimulationCore {
             report.收入_原始差额 = report.收入_退款前.minus(report.收入_退款后).minus(report.收入_售前损失.plus(report.收入_售中损失).plus(report.收入_售后损失), 4);
             report.收入_退款后 = report.收入_退款后.plus(report.收入_原始差额);
         } else {
+            // 多税率分摊分支：单件销售额仍然等于售价，供「每单支出/部分订单支出 基于售价」读取
+            report.销售金额_单 = entity_params.modelPlanParamsSale.salePrice;
             // 计算用来分配销售额的商品总成本或总公允价值
             let totalCost = null;
             if (entity_params.modelPlanParamsSale.method === 'cost') {
@@ -271,17 +273,18 @@ export class SimulationCore {
 
             costItem.商品数量_退款前 = entity_report.modelReportSalesRevenue.订单数量_退款前.times(goodsItem.quantity, 4);
             costItem.商品数量_退款后 = entity_report.modelReportSalesRevenue.订单数量_退款后.times(goodsItem.quantity, 4);
-            costItem.商品数量_售前损失 = entity_report.modelReportSalesRevenue.订单数量_售前损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundBefRec).value).times(goodsItem.quantity, 4);
-            costItem.商品数量_售中损失 = entity_report.modelReportSalesRevenue.订单数量_售中损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundIngRec).value).times(goodsItem.quantity, 4);
-            costItem.商品数量_售后损失 = entity_report.modelReportSalesRevenue.订单数量_售后损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundAftRec).value).times(goodsItem.quantity, 4);
+            costItem.商品数量_售前损失 = entity_report.modelReportSalesRevenue.订单数量_售前损失.times(goodsItem.quantity, 4);
+            costItem.商品数量_售中损失 = entity_report.modelReportSalesRevenue.订单数量_售中损失.times(goodsItem.quantity, 4);
+            costItem.商品数量_售后损失 = entity_report.modelReportSalesRevenue.订单数量_售后损失.times(goodsItem.quantity, 4);
 
             // 这里没办法判断 退款前-退款后 = 售前损失 + 售中损失 + 售后损失 是否成立。因为损失存在系数。
 
             costItem.商品成本_退款前 = goodsItem.valueExcTax.times(costItem.商品数量_退款前, 4);
             costItem.商品成本_退款后 = goodsItem.valueExcTax.times(costItem.商品数量_退款后, 4);
-            costItem.商品成本_售前损失 = goodsItem.valueExcTax.times(costItem.商品数量_售前损失, 4);
-            costItem.商品成本_售中损失 = goodsItem.valueExcTax.times(costItem.商品数量_售中损失, 4);
-            costItem.商品成本_售后损失 = goodsItem.valueExcTax.times(costItem.商品数量_售后损失, 4);
+            // 损失记录在这里的逻辑是，先按照数量计算出损失的数量，再乘以成本和系数。也就是先计算出损失的数量，再计算损失的金额。那么回收率的影响是在商品的价值上而不是数量上。
+            costItem.商品成本_售前损失 = goodsItem.valueExcTax.times(costItem.商品数量_售前损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundBefRec).value);
+            costItem.商品成本_售中损失 = goodsItem.valueExcTax.times(costItem.商品数量_售中损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundIngRec).value);
+            costItem.商品成本_售后损失 = goodsItem.valueExcTax.times(costItem.商品数量_售后损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(goodsItem.refundAftRec).value);
 
             report.明细.push(costItem);
 
@@ -309,17 +312,18 @@ export class SimulationCore {
 
             costItem.赠品数量_退款前 = entity_report.modelReportSalesRevenue.订单数量_退款前.times(giftItem.quantity, 4);
             costItem.赠品数量_退款后 = entity_report.modelReportSalesRevenue.订单数量_退款后.times(giftItem.quantity, 4);
-            costItem.赠品数量_售前损失 = entity_report.modelReportSalesRevenue.订单数量_售前损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundBefRec).value).times(giftItem.quantity, 4);
-            costItem.赠品数量_售中损失 = entity_report.modelReportSalesRevenue.订单数量_售中损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundIngRec).value).times(giftItem.quantity, 4);
-            costItem.赠品数量_售后损失 = entity_report.modelReportSalesRevenue.订单数量_售后损失.times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundAftRec).value).times(giftItem.quantity, 4);
+            costItem.赠品数量_售前损失 = entity_report.modelReportSalesRevenue.订单数量_售前损失.times(giftItem.quantity, 4);
+            costItem.赠品数量_售中损失 = entity_report.modelReportSalesRevenue.订单数量_售中损失.times(giftItem.quantity, 4);
+            costItem.赠品数量_售后损失 = entity_report.modelReportSalesRevenue.订单数量_售后损失.times(giftItem.quantity, 4);
 
             // 这里没办法判断 退款前-退款后 = 售前损失 + 售中损失 + 售后损失 是否成立。因为损失存在系数。
 
             costItem.赠品成本_退款前 = giftItem.valueExcTax.times(costItem.赠品数量_退款前, 4);
             costItem.赠品成本_退款后 = giftItem.valueExcTax.times(costItem.赠品数量_退款后, 4);
-            costItem.赠品成本_售前损失 = giftItem.valueExcTax.times(costItem.赠品数量_售前损失, 4);
-            costItem.赠品成本_售中损失 = giftItem.valueExcTax.times(costItem.赠品数量_售中损失, 4);
-            costItem.赠品成本_售后损失 = giftItem.valueExcTax.times(costItem.赠品数量_售后损失, 4);
+            // 损失记录在这里的逻辑是，先按照数量计算出损失的数量，再乘以成本和系数。也就是先计算出损失的数量，再计算损失的金额。那么回收率的影响是在赠品的价值上而不是数量上。
+            costItem.赠品成本_售前损失 = giftItem.valueExcTax.times(costItem.赠品数量_售前损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundBefRec).value);
+            costItem.赠品成本_售中损失 = giftItem.valueExcTax.times(costItem.赠品数量_售中损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundIngRec).value);
+            costItem.赠品成本_售后损失 = giftItem.valueExcTax.times(costItem.赠品数量_售后损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(giftItem.refundAftRec).value);
 
             // 判断是否需要额外缴税
             if (giftItem.subjectType === '视同销售') {
@@ -539,8 +543,11 @@ export class SimulationCore {
                 // - 根据定义，付款金额是退款前的金额,本身就是含税的金额
                 if (goodsItem.base === "利润") {
                     value = entity_report.modelReportExt.利润.times(goodsItem.valuePercentage, 4);
+                    // - 这个地方就很离谱，利润都是负数了。。还怎么计算了呢？
+                    // 如果已经是负数了，那么这项支出，就只能是0了。因为利润已经被其他的成本吃掉了，剩余的利润不足以支付这项费用了。
                     if (value.isNegative()) {
-                        value = value.times(-1);
+                        // value = value.times(-1);
+                        value = new Money(0, 4);
                     }
                 }
             }
@@ -577,15 +584,21 @@ export class SimulationCore {
         // 广告费本质上和成交。。除非收费方式是CPS，否则广告费和成交数量没有直接关系
         // 但这里我们为了方便，统一用ROI这种指标来代替ALL的广告方式。方便计算。本质上不会有问题。
         // 主要是 道道是 按照平均一单的广告费*订单数量 还是按照总价/ROI 来计算广告费更合适一些呢？好纠结啊。
-        const 单广告费用 = entity_params.modelPlanParamsSale.salePrice.dividedBy(entity_params.modelPlanParamsAdvertising.roi, 4);
+        let 单广告费用 = entity_params.modelPlanParamsSale.salePrice.dividedBy(entity_params.modelPlanParamsAdvertising.roi, 4);
+        // 这个单广告费用还是含税的呢，需要换成不含税的
+        单广告费用 = 单广告费用.dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
+
         report.广告名称 = entity_params.modelPlanParamsAdvertising.name;
-        report.广告费用_退款前 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_退款前, 4).dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
-        report.广告费用_退款后 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_退款后, 4).dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
-        report.广告费用_售前损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售前损失, 4).dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
-        report.广告费用_售中损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售中损失, 4).dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
-        report.广告费用_售后损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售后损失, 4).dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
-        report.广告费用_原始差额 = report.广告费用_退款前.minus(report.广告费用_退款后).minus(report.广告费用_售前损失.plus(report.广告费用_售中损失).plus(report.广告费用_售后损失), 4);
-        report.广告费用_退款后 = report.广告费用_退款后.plus(report.广告费用_原始差额);
+        report.广告费用_退款前 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_退款前, 4);
+        report.广告费用_退款后 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_退款后, 4);
+        // 这里好纠结，到底回收率是*金额还是*数量呢？理论上，广告费本来不会有能回收的部分的。
+        // 因为订单数量是integer，并且是向上取整，两种算法是不一样的。
+        report.广告费用_售前损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售前损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(entity_params.modelPlanParamsAdvertising.refundBefRec), 4);
+        report.广告费用_售中损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售中损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(entity_params.modelPlanParamsAdvertising.refundIngRec), 4);
+        report.广告费用_售后损失 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_售后损失, 4).times(Percentage.ONE_HUNDRED_PERCENT.minus(entity_params.modelPlanParamsAdvertising.refundAftRec), 4);
+        // // 这俩条好像不太对劲。尤其是退款后好像不能直接这样算。回收率。。。。。。其他地方的回收率的处理也有这个问题么？
+        // report.广告费用_原始差额 = report.广告费用_退款前.minus(report.广告费用_退款后).minus(report.广告费用_售前损失.plus(report.广告费用_售中损失).plus(report.广告费用_售后损失), 4);
+        // report.广告费用_退款后 = report.广告费用_退款后.plus(report.广告费用_原始差额);
     }
     /**
      * @param {Entity_PlanParams} entity_params
@@ -602,8 +615,10 @@ export class SimulationCore {
         总成本 = 总成本.plus(entity_report.modelReportAdvertising.广告费用_有效成本);
         report.总成本 = 总成本;
         report.利润 = entity_report.modelReportSalesRevenue.收入_退款后.minus(总成本, 4);
-        report.利润率 = new Percentage(report.利润.dividedBy(entity_report.modelReportSalesRevenue.收入_退款后, 8).value);
-        report.资本回报率 = new Percentage(report.利润.dividedBy(总成本, 8).value);
+        const __收入_退款后 = entity_report.modelReportSalesRevenue.收入_退款后;
+        // 分母为 0 时不做除法，避免 NaN% / Infinity% 泄漏到页面
+        report.利润率 = __收入_退款后.isZero() ? new Percentage(0) : new Percentage(report.利润.dividedBy(__收入_退款后, 8).value);
+        report.资本回报率 = 总成本.isZero() ? new Percentage(0) : new Percentage(report.利润.dividedBy(总成本, 8).value);
         if (!entity_report.modelReportAdvertising.广告费用_有效成本.isZero()) {
             report.推广回报率 = new Percentage(report.利润.dividedBy(entity_report.modelReportAdvertising.广告费用_有效成本, 8).value);
         }
@@ -619,6 +634,29 @@ export class SimulationCore {
         if (entity_report_0refund) {
             report.因退款造成的利润损失 = entity_report_0refund.modelReportExt.利润.minus(report.利润, 4);
         }
+
+        // 真正的额外扩展
+
+        // 广告花费占收入的百分比，同时计算纳税调增的金额
+        if (entity_report.modelReportAdvertising.广告费用_有效成本.greaterThan(new Money(0, 4))) {
+            report.净ROI = entity_report.modelReportSalesRevenue.销售金额_退款后.dividedBy(entity_report.modelReportAdvertising.广告费用_有效成本.times(entity_report.planParams.modelPlanParamsAdvertising.inputRate.plus(Percentage.ONE_HUNDRED_PERCENT), 4), 8);
+            report.广告花费占收入百分比 = new Percentage(entity_report.modelReportAdvertising.广告费用_有效成本.dividedBy(entity_report.modelReportSalesRevenue.收入_退款后, 8).value);
+            report.广告抵扣上限_15 = entity_report.modelReportSalesRevenue.收入_退款后.times(0.15, 4);
+            report.广告抵扣上限_30 = entity_report.modelReportSalesRevenue.收入_退款后.times(0.3, 4);
+
+            report.广告抵扣调增金额_15 = new Money(Math.max(new Money(0, 4), entity_report.modelReportAdvertising.广告费用_有效成本.minus(report.广告抵扣上限_15, 4)), 4);
+            report.广告抵扣调增金额_30 = new Money(Math.max(new Money(0, 4), entity_report.modelReportAdvertising.广告费用_有效成本.minus(report.广告抵扣上限_30, 4)), 4);
+
+        } else {
+            // 广告费为 0：扩展字段兜底，避免报告页读 undefined 抛错导致整页渲染中断
+            report.净ROI = new Money(0, 4);
+            report.广告花费占收入百分比 = new Percentage(0, 4);
+            report.广告抵扣上限_15 = new Money(0, 4);
+            report.广告抵扣上限_30 = new Money(0, 4);
+            report.广告抵扣调增金额_15 = new Money(0, 4);
+            report.广告抵扣调增金额_30 = new Money(0, 4);
+        }
+
 
     }
 
@@ -659,9 +697,16 @@ export class SimulationCore {
         entity = Entity_PlanParams.parse(entity.toSerializable());
         entity.modelPlanParamsRefund = new Model_PlanParams_Refund({
             id: crypto.randomUUID(),
-            refundBefRate: new Percentage(0),
-            refundIngRate: new Percentage(0),
-            refundAftRate: new Percentage(0),
+            refundBefPer: 0,
+            refundIngPer: 0,
+            refundAftPer: 0,
+        });
+        // 部分订单支出用的是它自己的一套退款率，与方案级退款率相互独立；
+        // 零退款对照里也必须把它清零，否则这部分费用仍带着退款损失，「利润损失」会被低估。
+        entity.modelPlanParamsExpenseMNPerOrder?.forEach((item) => {
+            item.refundBefPer = 0;
+            item.refundIngPer = 0;
+            item.refundAftPer = 0;
         });
         // console.log('%c  + start Simulation:', "color: green", performance.now());
         entity.modelPlanParamsSale.quantityPattern = 'real';
@@ -684,19 +729,19 @@ export class SimulationCore {
 
     /**
      * 关于退款损失
-     * 
+     *
      * 之前的退款损失是没问题的，现在说的退款损失是另外的一个角度。
      * 一个订单退款了，其损失并不是损失了一些成本（支付了成本但是没有收入）
      * 比如说 退款了 损失了包装费2块钱
      * 实际上 损失的不只是2块钱
      * 因为如果这个订单没有退款，那么这个订单还会产生收入
-     * 
+     *
      * 那么，怎么计算这个损失呢？
      * 收入部分好处理，直接算退款的这部分订单的收入是多少就行
      * 其他的部分怎么处理呢？
      * 实际上，我应该按照退款率是0的算一次，然后得出来一个结果。这个就是最理想的结果
      * 然后用这个结果的利润减去实际的利润，就是损失的利润
-     * 
+     *
      * 损失的利润 = 理想利润 - 实际利润 视为退款损失（利润层面的损失）。
      */
 

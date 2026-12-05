@@ -22,6 +22,8 @@ class PlanMetaManager {
 	#updatePlanId = null;
 	#removePlanId = null;
 	#searchKeyword = '';
+	#selectedPlanIds = new Set();
+	#selectionKey = '';
 
 	/**
 	 * 构造函数
@@ -41,6 +43,9 @@ class PlanMetaManager {
 		this.#callbacks = callbacks;
 		// 设置toast函数
 		this.#showToast = showToast;
+		// 勾选方案（汇总报告用）：按数据空间隔离，可跨方案组
+		this.#selectionKey = 'ecomplan:selection:' + (this.#workbenchData.currentWorkspace?.id || 'none');
+		this.#loadPlanSelection();
 		// 初始化数据仓库
 		this.#Repository_PlanMeta = new Repository_PlanMeta(this.#workbenchData.currentWorkspace?.id);
 		this.#Repository_PlanParams = new Repository_PlanParams(this.#workbenchData.currentWorkspace?.id);
@@ -55,6 +60,8 @@ class PlanMetaManager {
 			// 初始化数据库
 			await this.#Repository_PlanMeta.initDatabase();
 			await this.#Repository_PlanParams.initDatabase();
+			// 绑定批次栏（全选 / 查看汇总报告）
+			this.#bindBatchBar();
 			return true;
 		} catch (error) {
 			console.error('Failed to initialize plan manager:', error);
@@ -123,8 +130,12 @@ class PlanMetaManager {
 			// 创建方案卡片元素
 			const planItem = document.createElement('div');
 			planItem.className = 'plan-item';
+			planItem.dataset.planId = plan.id;
 			planItem.innerHTML = `
 			<div class="plan-item-header">
+				<label class="plan-select-label me-2 mb-0" title="勾选后可查看汇总报告">
+					<input type="checkbox" class="form-check-input plan-select-checkbox" data-plan-id="${plan.id}" ${this.#selectedPlanIds.has(plan.id) ? 'checked' : ''}>
+				</label>
 				<h3 class="plan-item-name">${plan.name}</h3>
 			</div>
 			<div class="plan-item-updatedat">
@@ -160,7 +171,102 @@ class PlanMetaManager {
 			planItem.querySelector('.plan-view-btn').addEventListener('click', () => this.#callbacks.toReport(plan));
 
 			planItem.querySelector('.plan-copy-btn').addEventListener('click', () => this.#copyPlan(plan));
+			planItem.querySelector('.plan-select-checkbox')?.addEventListener('change', (event) => {
+				this.#onPlanSelected(plan.id, event.target.checked);
+			});
 		});
+
+		this.#updateBatchBar();
+	}
+
+	/**
+	 * 勾选方案（汇总报告用）：按数据空间隔离，可跨方案组
+	 */
+	#loadPlanSelection() {
+		try {
+			const raw = localStorage.getItem(this.#selectionKey);
+			this.#selectedPlanIds = new Set(raw ? JSON.parse(raw) : []);
+		} catch (error) {
+			this.#selectedPlanIds = new Set();
+		}
+	}
+
+	#savePlanSelection() {
+		try {
+			localStorage.setItem(this.#selectionKey, JSON.stringify([...this.#selectedPlanIds]));
+		} catch (error) { /* 忽略存储失败 */ }
+	}
+
+	#bindBatchBar() {
+		const selectAll = document.getElementById('plan-select-all');
+		const summaryBtn = document.getElementById('plan-summary-btn');
+		if (selectAll && !selectAll.dataset.bound) {
+			selectAll.dataset.bound = '1';
+			selectAll.addEventListener('change', (event) => {
+				document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => {
+					checkbox.checked = event.target.checked;
+					this.#onPlanSelected(checkbox.dataset.planId, event.target.checked);
+				});
+			});
+		}
+		if (summaryBtn && !summaryBtn.dataset.bound) {
+			summaryBtn.dataset.bound = '1';
+			summaryBtn.addEventListener('click', () => this.#openPlanSummary());
+		}
+		const clearBtn = document.getElementById('plan-clear-selection-btn');
+		if (clearBtn && !clearBtn.dataset.bound) {
+			clearBtn.dataset.bound = '1';
+			clearBtn.addEventListener('click', () => {
+				this.#selectedPlanIds.clear();
+				this.#savePlanSelection();
+				document.querySelectorAll('.plan-select-checkbox').forEach((checkbox) => { checkbox.checked = false; });
+				this.#updateBatchBar();
+			});
+		}
+		this.#updateBatchBar();
+	}
+
+	#onPlanSelected(planId, checked) {
+		if (!planId) return;
+		if (checked) this.#selectedPlanIds.add(planId);
+		else this.#selectedPlanIds.delete(planId);
+		this.#savePlanSelection();
+		this.#updateBatchBar();
+	}
+
+	#updateBatchBar() {
+		const hint = document.getElementById('plan-selected-hint');
+		const summaryBtn = document.getElementById('plan-summary-btn');
+		const selectAll = document.getElementById('plan-select-all');
+		const count = this.#selectedPlanIds.size;
+		if (hint) hint.textContent = `已选 ${count} 个方案（可跨方案组，不跨数据空间）`;
+		const clearHintBtn = document.getElementById('plan-clear-selection-btn');
+		if (clearHintBtn) clearHintBtn.classList.toggle('d-none', count === 0);
+		if (summaryBtn) summaryBtn.disabled = count === 0;
+		if (selectAll) {
+			const boxes = [...document.querySelectorAll('.plan-select-checkbox')];
+			const checkedCount = boxes.filter((box) => box.checked).length;
+			selectAll.checked = boxes.length > 0 && checkedCount === boxes.length;
+			selectAll.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
+		}
+	}
+
+	#openPlanSummary() {
+		const workspaceId = this.#workbenchData.currentWorkspace?.id;
+		if (!workspaceId) { this.#showToast.error('未找到当前数据空间'); return; }
+		if (this.#selectedPlanIds.size === 0) { this.#showToast.info('先勾选要汇总的方案'); return; }
+		const planIds = [...this.#selectedPlanIds].join(',');
+		window.open(`/page/planReport/planReportSummary.html?workspaceId=${encodeURIComponent(workspaceId)}&planIds=${encodeURIComponent(planIds)}`, '_blank');
+	}
+
+	/**
+	 * 删除方案时同步移出勾选（由删除流程调用）
+	 */
+	removePlanSelection(planId) {
+		if (this.#selectedPlanIds.delete(planId)) {
+			this.#savePlanSelection();
+			this.#updateBatchBar();
+		}
 	}
 
 	/**
@@ -299,10 +405,13 @@ class PlanMetaManager {
 	 */
 	async confirmDelete() {
 		try {
+			const targetPlanId = this.#removePlanId;
 			// 直接从PlanMetaRepository删除方案
 			const deleted = await this.#Repository_PlanMeta.deletePlanMeta(this.#removePlanId);
 			this.#removePlanId = null;
 			if (deleted) {
+				// 勾选列表里同步移除
+				this.removePlanSelection(targetPlanId);
 				// 触发清空选中回调
 				this.#callbacks.onActivedCleared?.();
 			}

@@ -2,11 +2,21 @@
 <html lang="zh-CN">
 
 <head>
+    <script>
+        var _hmt = _hmt || [];
+        (function () {
+            var hm = document.createElement("script");
+            hm.src = "https://hm.baidu.com/hm.js?1e33d8e2b14ab52956c65a4780956f07";
+            var s = document.getElementsByTagName("script")[0];
+            s.parentNode.insertBefore(hm, s);
+        })();
+    </script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
-    <meta name="description" content="电商商品利润计算器，帮助您快速计算商品利润，优化电商业务。">
-    <title>电商商品利润计算器-方案参数</title>
+    <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
+    <title>全场景单品推演 - 方案参数</title>
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
         crossorigin="anonymous">
@@ -27,7 +37,7 @@
     <header class="header">
         <div class="container params-container header-content">
             <h1 class="header-title">方案参数</h1>
-            <p class="header-subtitle main-title">默认工作区 -> 拼多多-半边绒睡衣 G689 -> 推广：规格：粉色 加长 加厚</p>
+            <p class="header-subtitle main-title">默认工作区 -></p>
         </div>
     </header>
 
@@ -190,7 +200,7 @@
                         <tr>
                             <!-- <th scope="col" class="text-start">#</th> -->
                             <th scope="col" class="text-start">商品</th>
-                            <th scope="col" class="text-end">数量</th>
+                            <th scope="col" class="text-end">件数</th>
                             <th scope="col" class="text-end">含税成本</th>
                             <th scope="col" class="text-end">不含税成本</th>
                             <th scope="col" class="text-end">公允价值</th>
@@ -231,7 +241,7 @@
                         <tr>
                             <!-- <th scope="col" class="text-start">#</th> -->
                             <th scope="col" class="text-start">赠品</th>
-                            <th scope="col" class="text-end">数量</th>
+                            <th scope="col" class="text-end">件数</th>
                             <th scope="col" class="text-end">含税成本</th>
                             <th scope="col" class="text-end">不含税成本</th>
                             <th scope="col" class="text-end">公允价值</th>
@@ -407,7 +417,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="d-flex align-items-center mb-2">
-                                        <label class="form-label fw-semibold mb-0 me-2">商品数量</label>
+                                        <label class="form-label fw-semibold mb-0 me-2">商品件数</label>
                                         <p class="small text-primary mb-0"></p>
                                     </div>
                                     <input type="number" class="form-control" id="goods-num" value="1" min="0"
@@ -581,7 +591,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <div class="d-flex align-items-center mb-2">
-                                        <label class="form-label fw-semibold mb-0 me-2">赠品数量</label>
+                                        <label class="form-label fw-semibold mb-0 me-2">赠品件数</label>
                                         <p class="small text-primary mb-0"></p>
                                     </div>
                                     <input type="number" class="form-control" id="gift-num" value="1" min="0"
@@ -1172,6 +1182,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
         crossorigin="anonymous"></script>
     <!-- 自身 JS -->
+    <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/PlanParamsManager.js"></script>
 </body>
 

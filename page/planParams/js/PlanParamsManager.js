@@ -211,9 +211,13 @@ class PlanParamsManager {
             this.#elements[elementKey]?.addEventListener('click', handler);
         }
     }
-    #goReport() {
-        // 先保存
-        this.#saveParamsData();
+    async #goReport() {
+        // 先保存并等待落库完成，避免「报告页读到的还是旧参数」的竞态
+        const saved = await this.#saveParamsData();
+        if (!saved) {
+            this.#showToast.error('参数未保存成功，未打开报告页', 4000);
+            return;
+        }
         // 然后跳转到报告页面，传递 workspaceId, groupId, planId 参数，用open的方式打开页面
         const urlParams = new URLSearchParams(window.location.search);
         const workspaceId = urlParams.get('workspaceId');
@@ -269,13 +273,15 @@ class PlanParamsManager {
                     await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id)
                         .then((planParams) => {
                             // 修改 .main-title 下的H1的内容
-                            const titleElement = document.querySelector('.main-title h1 span');
+                            const titleElement = document.querySelector('.main-title');
                             if (titleElement) {
                                 titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
                             }
                             if (planParams) {
                                 this.#loadPlanParams(planParams);
-
+                                try { window.ecomplanDebug?.publish({ data: planParams.toSerializable() }); } catch (e) { }
+                            } else {
+                                window.ecomplanDebug?.publish({ data: null, note: '新方案：尚无已保存参数' });
                             }
                         });
                     console.log("%c 方案参数加载完成：", "color: green; font-weight: bold;", performance.now());
@@ -293,18 +299,23 @@ class PlanParamsManager {
     #hidePage() {
         // 隐藏整个页面，提示该方案不存在。
         document.body.innerHTML = '<div style="text-align:center; margin-top:50px;"><h2>方案不存在，或已被移除。</h2></div>';
+        window.ecomplanDebug?.fail('方案不存在，或已被移除。');
     }
 
-    #saveParamsData() {
+    async #saveParamsData() {
         try {
             let paramsData = this.#getParams();
             console.log("收集的参数", paramsData);
 
-            this.#repositoryPlanParams.savePlanParams(paramsData).then(() => {
+            try {
+                await this.#repositoryPlanParams.savePlanParams(paramsData);
                 this.#showToast.success('方案参数保存成功！', 3000);
-            }).catch((error) => {
-                this.#showToast.error(`保存方案参数时出错：${error.message}`, 5000);
-            });
+                try { window.ecomplanDebug?.publish({ data: paramsData.toSerializable() }); } catch (e) { }
+                return true;
+            } catch (saveError) {
+                this.#showToast.error(`保存方案参数时出错：${saveError.message}`, 5000);
+                return false;
+            }
 
         } catch (error) {
 
@@ -454,8 +465,8 @@ class PlanParamsManager {
                 if (!name) return; // 跳过空名称的行
 
                 const numRaw = that.#sanitizeNumberString(text(1));
-                const purchaseAmountRaw = 0;
-                const purchaseQuantityRaw = 0;
+                const purchaseAmountRaw = item.dataset.purchaseAmount || 0;
+                const purchaseQuantityRaw = item.dataset.purchaseQuantity || 0;
                 const valueIncTaxRaw = that.#sanitizeNumberString(text(2));
                 const valueExcTaxRaw = that.#sanitizeNumberString(text(3));
                 const fairValueRaw = that.#sanitizeNumberString(text(4));
@@ -507,8 +518,8 @@ class PlanParamsManager {
                 if (!name) return; // 跳过空名称的行
 
                 const numRaw = that.#sanitizeNumberString(text(1));
-                const purchaseAmountRaw = 0;
-                const purchaseQuantityRaw = 0;
+                const purchaseAmountRaw = item.dataset.purchaseAmount || 0;
+                const purchaseQuantityRaw = item.dataset.purchaseQuantity || 0;
                 const valueIncTaxRaw = that.#sanitizeNumberString(text(2));
                 const valueExcTaxRaw = that.#sanitizeNumberString(text(3));
                 const fairValueRaw = that.#sanitizeNumberString(text(4));
@@ -532,7 +543,7 @@ class PlanParamsManager {
                     valueExcTax: valueExcTaxRaw || 0,
                     // 税率与回收率统一以 0-1 小数表示（如果单元格为空则不传，Model 会使用默认值）
                     inputRate: inputRateRaw ? (new Decimal(inputRateRaw)).div(100) : undefined,
-                    outputRate: outputRateRaw ? (new Decimal(outputRateRaw)).div(100) : undefined,
+                    outputRate: outputRateRaw ? (new Decimal(outputRateRaw)).div(100) : inputRateRaw ? (new Decimal(inputRateRaw)).div(100) : undefined,
                     fairValue: fairValueRaw || 0,
                     refundBefRec: refundBefRaw ? (new Decimal(refundBefRaw)).div(100) : undefined,
                     refundIngRec: refundIngRaw ? (new Decimal(refundIngRaw)).div(100) : undefined,
@@ -571,6 +582,10 @@ class PlanParamsManager {
 
                 // 解析计费类型：显示文本到内部值 ('num'|'per')
                 const valueType = (typeText === '固定金额') ? 'num' : 'per';
+                if (valueType === 'per' && (!baseRaw || baseRaw === '-')) {
+                    // 百分比支出必须有来源字段，否则计算侧会静默算出 0
+                    throw new Error(`「${name}」是百分比支出，但没有选择「来源字段」；请选择来源字段后再保存。`);
+                }
 
                 const baseHaveTax = (baseHaveTaxText === '含税');
 
@@ -622,6 +637,10 @@ class PlanParamsManager {
 
                 // 解析计费类型：显示文本到内部值 ('num'|'per')
                 const valueType = (typeText === '固定金额') ? 'num' : 'per';
+                if (valueType === 'per' && (!baseRaw || baseRaw === '-')) {
+                    // 百分比支出必须有来源字段，否则计算侧会静默算出 0
+                    throw new Error(`「${name}」是百分比支出，但没有选择「来源字段」；请选择来源字段后再保存。`);
+                }
                 const baseHaveTax = (baseHaveTaxText === '含税');
                 // 构建 DTO，按 Model_PlanParams_Expense_MNPerOrder 的字段要求传递
                 const dto = {
@@ -669,6 +688,10 @@ class PlanParamsManager {
 
                 // 解析计费类型：显示文本到内部值 ('num'|'per')
                 const valueType = (typeText === '固定金额') ? 'num' : 'per';
+                if (valueType === 'per' && (!baseRaw || baseRaw === '-')) {
+                    // 百分比支出必须有来源字段，否则计算侧会静默算出 0
+                    throw new Error(`「${name}」是百分比支出，但没有选择「来源字段」；请选择来源字段后再保存。`);
+                }
 
                 // 构建 DTO，按 Model_PlanParams_Expense_Fixed 的字段要求传递
                 const dto = {
@@ -743,7 +766,7 @@ class PlanParamsManager {
                 newRow.innerHTML =
                     `
                             <td class="fw-semibold item-name">${商品名称}</td>
-                            <td class="text-end">${商品数量}</td>                      
+                            <td class="text-end">${商品数量}</td>
                             <td class="text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(4)}</td>
                             <td class="text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(4)}</td>
                             <td class="text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(4)}</td>
@@ -761,9 +784,12 @@ class PlanParamsManager {
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
-                            </td>              
+                            </td>
                         `
                 const tbody = document.getElementById('goodsContainer');
+                newRow.dataset.purchaseAmount = rawPurchaseAmount || 0;
+                newRow.dataset.purchaseQuantity = rawPurchaseQuantity || 0;
+                newRow.dataset.rowIndex = tbody.querySelectorAll('tr').length;
 
                 //添加事件监听（传入页面管理实例 that）
                 newRow.querySelector('.modify').addEventListener('click', (e) => {
@@ -796,8 +822,8 @@ class PlanParamsManager {
             const tds = e.target.closest('tr').querySelectorAll('td');;
             document.getElementById("goods-name").value = tds[0].textContent;
             document.getElementById("goods-num").value = tds[1].textContent;
-            document.getElementById("goods-purchase_amount").value = 0;
-            document.getElementById("goods-purchase_quantity").value = 0;
+            document.getElementById("goods-purchase_amount").value = this.editingRow.dataset.purchaseAmount || 0;
+            document.getElementById("goods-purchase_quantity").value = this.editingRow.dataset.purchaseQuantity || 0;
             document.getElementById("goods-cost_withtax").value = that.#sanitizeNumberString(tds[2].textContent);
             document.getElementById("goods-cost_notax").value = that.#sanitizeNumberString(tds[3].textContent);
             document.getElementById("goods-fair_value").value = that.#sanitizeNumberString(tds[4].textContent);
@@ -818,7 +844,9 @@ class PlanParamsManager {
             // 重新计算序号并更新计数器
             const rows = that.#elements.goodsContainer.querySelectorAll('tr');
             rows.forEach(function (row, index) {
-                row.querySelector('th').textContent = index + 1;
+                row.dataset.rowIndex = index;
+                const rowIndexCell = row.querySelector('th');
+                if (rowIndexCell) { rowIndexCell.textContent = index + 1; }
             });
             // 更新总行数
             this.goodsCounter = rows.length;
@@ -942,7 +970,7 @@ class PlanParamsManager {
                 newRow.innerHTML =
                     `
                             <td class="fw-semibold item-name">${礼品名称}</td>
-                            <td class="text-end">${礼品数量}</td>                         
+                            <td class="text-end">${礼品数量}</td>
                             <td class="text-end">${含税成本.options.prefix + 含税成本.toLocaleFixed(4)}</td>
                             <td class="text-end">${不含税成本.options.prefix + 不含税成本.toLocaleFixed(4)}</td>
                             <td class="text-end">${公允价值.options.prefix + 公允价值.toLocaleFixed(4)}</td>
@@ -961,9 +989,12 @@ class PlanParamsManager {
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
-                            </td>              
+                            </td>
                         `
                 const tbody = document.getElementById('giftContainer');
+                newRow.dataset.purchaseAmount = rawPurchaseAmount || 0;
+                newRow.dataset.purchaseQuantity = rawPurchaseQuantity || 0;
+                newRow.dataset.rowIndex = tbody.querySelectorAll('tr').length;
 
                 //添加事件监听（传入页面管理实例 that）
                 newRow.querySelector('.modify').addEventListener('click', (e) => {
@@ -1004,8 +1035,8 @@ class PlanParamsManager {
             const tds = e.target.closest('tr').querySelectorAll('td');;
             document.getElementById("gift-name").value = tds[0].textContent;
             document.getElementById("gift-num").value = tds[1].textContent;
-            document.getElementById("gift-purchase_amount").value = 0;
-            document.getElementById("gift-purchase_quantity").value = 0;
+            document.getElementById("gift-purchase_amount").value = this.editingRow.dataset.purchaseAmount || 0;
+            document.getElementById("gift-purchase_quantity").value = this.editingRow.dataset.purchaseQuantity || 0;
             document.getElementById("gift-cost_withtax").value = that.#sanitizeNumberString(tds[2].textContent);
             document.getElementById("gift-cost_notax").value = that.#sanitizeNumberString(tds[3].textContent);
             document.getElementById("gift-fair_value").value = that.#sanitizeNumberString(tds[4].textContent);
@@ -1026,7 +1057,9 @@ class PlanParamsManager {
             // 重新计算序号并更新计数器
             const rows = that.#elements.giftContainer.querySelectorAll('tr');
             rows.forEach(function (row, index) {
-                row.querySelector('th').textContent = index + 1;
+                row.dataset.rowIndex = index;
+                const rowIndexCell = row.querySelector('th');
+                if (rowIndexCell) { rowIndexCell.textContent = index + 1; }
             });
             // 更新总行数
             this.giftCounter = rows.length;
@@ -1180,7 +1213,7 @@ class PlanParamsManager {
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
-                            </td>              
+                            </td>
                         `
                 const tbody = document.getElementById('expensePerOrderContainer');
                 //添加事件监听（传入页面管理实例 that）
@@ -1233,7 +1266,9 @@ class PlanParamsManager {
             // 重新计算序号并更新计数器
             const rows = that.#elements.expensePerOrderContainer.querySelectorAll('tr');
             rows.forEach(function (row, index) {
-                row.querySelector('th').textContent = index + 1;
+                row.dataset.rowIndex = index;
+                const rowIndexCell = row.querySelector('th');
+                if (rowIndexCell) { rowIndexCell.textContent = index + 1; }
             });
             // 更新总行数
             this.expenseCounter = rows.length;
@@ -1450,7 +1485,9 @@ class PlanParamsManager {
             // 重新计算序号并更新计数器
             const rows = that.#elements.expenseMNPerOrderContainer.querySelectorAll('tr');
             rows.forEach(function (row, index) {
-                row.querySelector('th').textContent = index + 1;
+                row.dataset.rowIndex = index;
+                const rowIndexCell = row.querySelector('th');
+                if (rowIndexCell) { rowIndexCell.textContent = index + 1; }
             });
             // 更新总行数
             this.expenseCounter = rows.length;
@@ -1578,7 +1615,7 @@ class PlanParamsManager {
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
-                            </td>              
+                            </td>
                         `
                 const tbody = document.getElementById('expenseFixedContainer');
                 //添加事件监听（传入页面管理实例 that）
@@ -1622,7 +1659,9 @@ class PlanParamsManager {
             // 重新计算序号并更新计数器
             const rows = that.#elements.expenseFixedContainer.querySelectorAll('tr');
             rows.forEach(function (row, index) {
-                row.querySelector('th').textContent = index + 1;
+                row.dataset.rowIndex = index;
+                const rowIndexCell = row.querySelector('th');
+                if (rowIndexCell) { rowIndexCell.textContent = index + 1; }
             });
             // 更新总行数
             this.expenseCounter = rows.length;

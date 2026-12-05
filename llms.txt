@@ -1,0 +1,34 @@
+# 全场景单品推演（EcomPlanProfitSimulator）
+
+> 电商单品（一个 SKU × 一个场景/渠道）的利润沙盘网站：输入售价、付款单量、三段退款率、推广 ROI、商品/赠品成本、各类支出，输出 18 项指标的利润报告与 6 张敏感性分析图。纯前端 + IndexedDB，无后端、无 HTTP API。
+
+给 AI 助手的阅读顺序：**先读 AIREADME（站点契约）→ 需要操作细节再读技能包 SKILL.md 与 references**。
+
+## 站点
+
+- [AIREADME.md](/AIREADME.md)：站点给 AI 的契约（数据模型、参数语义、计算口径、`window.__ecomplan` 只读接口、`&format=json`、新旧版本差异、操作流程、支出归类）
+- [README.md](/README.md)：项目说明
+- [人类请读我](/ecomplan-skill/人类请读我.md)：给人类用户的使用说明
+- 工作台：`/page/workbench/workbench.html`
+- 利润报告：`/page/planReport/planReport.html?workspaceId=&groupId=&planId=`（加 `&format=json` 输出结构化 JSON）
+- 敏感性分析图：`/page/planReport/planReport{Roi,Sale,Volume,SaleVolume,RoiSale,RoiVolume}Graph.html`
+
+## 技能包（完整操作手册）
+
+- [SKILL.md](/ecomplan-skill/SKILL.md)：主入口（流程 A–F、铁律、版本兼容）
+- [business-rules.md](/ecomplan-skill/references/business-rules.md)：计算口径（从付款单量到 18 指标）
+- [params.md](/ecomplan-skill/references/params.md)：页面字段/id 与写入规则
+- [report.md](/ecomplan-skill/references/report.md)：报告怎么读、怎么讲
+- [graphs.md](/ecomplan-skill/references/graphs.md)：6 张敏感性分析图读法（保本点、色带、交点）
+- [tune.md](/ecomplan-skill/references/tune.md)：调优流程
+- [diagnose.md](/ecomplan-skill/references/diagnose.md)：诊断结论五段式
+- [expense-semantics.md](/ecomplan-skill/references/expense-semantics.md)：支出语义判断（名称→模块→三个率→税率）
+- [qa.md](/ecomplan-skill/references/qa.md)：常见概念问答
+- 分平台支出清单：`/ecomplan-skill/references/checklists/`（拼多多完整；淘宝/抖音/京东骨架；外卖占位）
+- 浏览器脚本（整段函数，粘进浏览器执行）：`/ecomplan-skill/ops/`（read-state / read-page / read-params / read-report / read-graph / scan-graph / fill-params / add-goods / add-expense）
+
+## 说明
+
+- 技能包版本见 [/ecomplan-skill/version.md](/ecomplan-skill/version.md)（当前 2.0.0）。
+- 站点调试接口版本：运行页面上读 `window.__ecomplan.version`（当前 1.0.1），与技能包版本相互独立。
+- `manifest.yaml` 为 SkillHub 上架清单，静态托管未开放该扩展名，不影响阅读。

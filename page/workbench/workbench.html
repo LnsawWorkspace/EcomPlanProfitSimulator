@@ -2,11 +2,22 @@
 <html lang="zh-CN">
 
 <head>
+
+    <script>
+        var _hmt = _hmt || [];
+        (function () {
+            var hm = document.createElement("script");
+            hm.src = "https://hm.baidu.com/hm.js?1e33d8e2b14ab52956c65a4780956f07";
+            var s = document.getElementsByTagName("script")[0];
+            s.parentNode.insertBefore(hm, s);
+        })();
+    </script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
-    <meta name="description" content="电商商品利润计算器，帮助您快速计算商品利润，优化电商业务。">
-    <title>电商商品利润计算器 - 工作台</title>
+    <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
+    <title>全场景单品推演 - 工作台</title>
     <!-- Bootstrap CSS -->
     <!-- <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
         crossorigin="anonymous"> -->
@@ -19,6 +30,27 @@
     <link rel="stylesheet" href="../public.css">
     <!-- 自定义样式 -->
     <link rel="stylesheet" href="./css/workbench.css">
+    <style>
+        /* 方案勾选（汇总报告）相关布局 */
+        .plan-batch-bar {
+            border-bottom: 1px dashed #e5e7eb;
+            padding-bottom: .5rem;
+        }
+        .plan-item-header {
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+        }
+        .plan-item-header .plan-item-name {
+            margin-bottom: 0;
+            flex: 1 1 auto;
+        }
+        .plan-item-header .plan-select-label {
+            display: inline-flex;
+            align-items: center;
+            flex: 0 0 auto;
+        }
+    </style>
 </head>
 
 <body class="bg-gray-50">
@@ -27,7 +59,7 @@
     <header class="bg-white">
         <div class="container-fluid">
             <div class="d-flex justify-content-between align-items-center py-3">
-                <h1 class="h4 mb-0 text-primary">电商商品利润计算器</h1>
+                <h1 class="h4 mb-0 text-primary">全场景·单品·沙盘推演·利润模型目标</h1>
                 <div class="header-actions">
                     <span class="text-primary me-2" id="current-workspace-name"></span>
                     <button class="btn btn-outline-primary btn-sm ms-2" id="workspace-show-btn">
@@ -35,6 +67,9 @@
                     </button>
                     <button class="btn btn-outline-secondary btn-sm ms-2" id="help-btn">
                         <i class="bi bi-question-circle me-1"></i> 帮助
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm ms-2" id="export-data-btn" title="导出全部本地数据为 JSON 备份">
+                        <i class="bi bi-download me-1"></i> 导出数据
                     </button>
                 </div>
             </div>
@@ -154,6 +189,19 @@
                                         <i class="bi bi-plus me-1"></i> 新建方案
                                     </button>
                                 </div>
+                            </div>
+
+                            <!-- 方案勾选 + 汇总报告入口 -->
+                            <div class="plan-batch-bar d-flex align-items-center flex-wrap gap-2 mb-2">
+                                <label class="form-check-label small mb-0" title="全选当前方案组的方案">
+                                    <input type="checkbox" id="plan-select-all" class="form-check-input me-1"> 全选本组
+                                </label>
+                                <span id="plan-selected-hint" class="small text-muted">已选 0 个方案（可跨方案组，不跨数据空间）</span>
+                                <button class="btn btn-link btn-sm p-0 ms-1 d-none" id="plan-clear-selection-btn">清空选择</button>
+                                <span class="ms-auto"></span>
+                                <button class="btn btn-outline-primary btn-sm" id="plan-summary-btn" disabled>
+                                    <i class="bi bi-table me-1"></i> 查看汇总报告
+                                </button>
                             </div>
 
                             <div id="plan-content" class="plan-content">
@@ -315,8 +363,7 @@
                         <div class="mb-3">
                             <label for="plan-name-input" class="form-label">方案名称 <span
                                     class="text-danger">*</span></label>
-                            <input type="text" class="form-control" id="plan-name-input" placeholder="请输入方案组名称"
-                                required>
+                            <input type="text" class="form-control" id="plan-name-input" placeholder="请输入方案名称" required>
                         </div>
                         <div class="mb-3">
                             <label for="plan-description-input" class="form-label">描述</label>
@@ -431,6 +478,8 @@
     <!-- Bootstrp JS -->
     <script src="../../lib/bootstrap-5.3.8/dist/js/bootstrap.min.js"></script>
     <!-- 自身 JS -->
+    <script src="../ecomplanDebug.js"></script>
+    <script src="./js/backup.js"></script>
     <script type="module" src="./js/workbench.js"></script>
 
 

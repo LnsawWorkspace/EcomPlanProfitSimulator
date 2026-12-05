@@ -64,6 +64,11 @@ class PlanReportManager {
     #initializeElements() {
         const elements_id = {
             viewRoiGraphButton: 'viewRoiGraphButton',
+            viewSaleGraphButton: 'viewSaleGraphButton',
+            viewVolumeGraphButton: 'viewVolumeGraphButton',
+            viewSaleVolumeGraphButton: 'viewSaleVolumeGraphButton',
+            viewRoiSaleGraphButton: 'viewRoiSaleGraphButton',
+            viewRoiVolumeGraphButton: 'viewRoiVolumeGraphButton',
 
         };
         const element_class = {
@@ -88,6 +93,29 @@ class PlanReportManager {
                     window.open(`planReportRoiGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
                 } else {
                     this.#showToast.info('该方案未设置广告投放，无法查看ROI图表');
+                }
+            }],
+            ['viewSaleGraphButton', () => {
+                window.open(`planReportSaleGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
+            }],
+            ['viewVolumeGraphButton', () => {
+                window.open(`planReportVolumeGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
+            }],
+            ['viewSaleVolumeGraphButton', () => {
+                window.open(`planReportSaleVolumeGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
+            }],
+            ['viewRoiSaleGraphButton', () => {
+                if (this.#reportData.modelReportAdvertising?.广告名称) {
+                    window.open(`planReportRoiSaleGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
+                } else {
+                    this.#showToast.info('该方案未设置广告投放，无法查看ROI-销量图表');
+                }
+            }],
+            ['viewRoiVolumeGraphButton', () => {
+                if (this.#reportData.modelReportAdvertising?.广告名称) {
+                    window.open(`planReportRoiVolumeGraph.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`, '_blank');
+                } else {
+                    this.#showToast.info('该方案未设置广告投放，无法查看ROI-销量图表');
                 }
             }],
         ]);
@@ -137,8 +165,18 @@ class PlanReportManager {
                         }
                         this.#simulationCore = new SimulationCore();
                         this.#reportData = this.#simulationCore.runSimulation(this.#planParams);
-                        console.log("可读性报表：", this.#reportData.toSerializable());
+                        const __reportDTO = this.#reportData.toSerializable();
+                        console.log("可读性报表：", __reportDTO);
+                        console.log("JSON报表：", JSON.stringify(__reportDTO));
+                        if (new URLSearchParams(window.location.search).get('format') === 'json') {
+                            // ?format=json：只输出结构化 JSON，便于外部工具读取
+                            const __jsonText = JSON.stringify(__reportDTO, null, 2).replace(/</g, '\u003c');
+                            document.body.innerHTML = '<pre id="ecomplan-json" style="padding:16px;white-space:pre-wrap;">' + __jsonText + '</pre>';
+                            window.ecomplanDebug?.publish({ data: __reportDTO });
+                            return;
+                        }
                         this.#showReport();
+                        window.ecomplanDebug?.publish({ data: __reportDTO });
                     } else {
                         this.#hidePage();
                     }
@@ -155,6 +193,7 @@ class PlanReportManager {
     #hidePage() {
         // 隐藏整个页面，提示该方案不存在。
         document.body.innerHTML = '<div style="text-align:center; margin-top:50px;"><h2>方案或方案参数不存在。</h2></div>';
+        window.ecomplanDebug?.fail('方案或方案参数不存在。');
     }
 
     #showReport() {
@@ -178,9 +217,11 @@ class PlanReportManager {
         document.getElementById("totalCost").textContent = this.#reportData.modelReportExt.总成本.toLocaleFixed(4) || "--";
         document.getElementById("totalProfit").textContent = this.#reportData.modelReportExt.利润.toLocaleFixed(4) || "--";
 
-        document.getElementById("totalROI_Business").textContent = this.#reportData.modelReportExt.资本回报率.toPercentString(4) || "--";
-        // 如果this.#reportData.modelReportExt.资本回报率大于0，则显示绿色，否则显示红色
-        this.#cardLeftStytle(this.#reportData.modelReportExt.资本回报率.value, document.getElementById("totalROI_Business"));
+        const __totalCostZero = this.#reportData.modelReportExt.总成本.isZero();
+        const __capitalRateElement = document.getElementById("totalROI_Business");
+        __capitalRateElement.textContent = __totalCostZero ? "--" : (this.#reportData.modelReportExt.资本回报率.toPercentString(4) || "--");
+        // 总成本为 0 时不显示比率，避免 NaN% / Infinity%
+        if (!__totalCostZero) { this.#cardLeftStytle(this.#reportData.modelReportExt.资本回报率.value, __capitalRateElement); }
 
         if (!this.#reportData.modelReportExt.推广回报率.value.equals(0)) {
             const roiAdvertisingElement = document.getElementById("totalROI_Advertising");
@@ -191,12 +232,35 @@ class PlanReportManager {
             roiAdvertisingElement.textContent = "--";
         }
 
-        document.getElementById("totalProfit_Per").textContent = this.#reportData.modelReportExt.利润率.toPercentString(4) || "--";
-        this.#cardLeftStytle(this.#reportData.modelReportExt.利润率.value, document.getElementById("totalProfit_Per"));
+        const __revenueZero = this.#reportData.modelReportSalesRevenue.收入_退款后.isZero();
+        const __profitRateElement = document.getElementById("totalProfit_Per");
+        __profitRateElement.textContent = __revenueZero ? "--" : (this.#reportData.modelReportExt.利润率.toPercentString(4) || "--");
+        // 收入为 0 时不显示比率，避免 NaN% / Infinity%
+        if (!__revenueZero) { this.#cardLeftStytle(this.#reportData.modelReportExt.利润率.value, __profitRateElement); }
         document.getElementById("totalRefundCost").textContent = this.#reportData.modelReportExt.因退款造成的成本损失.toLocaleFixed(4) || "--";
         document.getElementById("totalRefundProfit").textContent = this.#reportData.modelReportExt.因退款造成的利润损失.toLocaleFixed(4) || "--";
 
         document.getElementById("totalAdvertisingMoney").textContent = this.#reportData.modelReportAdvertising.广告费用_有效成本.toLocaleFixed(4) || "--";
+
+        if (this.#reportData.planParams.modelPlanParamsAdvertising?.name) {
+            document.getElementById("ext_roi").textContent = this.#reportData.planParams.modelPlanParamsAdvertising.roi || "--";
+            const __adCostZero = this.#reportData.modelReportAdvertising.广告费用_有效成本.isZero();
+            document.getElementById("ext_jroi").textContent = __adCostZero ? "--" : (this.#reportData.modelReportExt.净ROI.toLocaleFixed(4) || "--");
+            document.getElementById("ext_proi").textContent = __adCostZero ? "--" : (this.#reportData.modelReportExt.广告花费占收入百分比.toPercentString(4) || "--");
+
+            document.getElementById("ext_roi_15").textContent = __adCostZero ? "--" : (this.#reportData.modelReportExt.广告抵扣调增金额_15.toLocaleFixed(4) || "--");
+            document.getElementById("ext_roi_30").textContent = __adCostZero ? "--" : (this.#reportData.modelReportExt.广告抵扣调增金额_30.toLocaleFixed(4) || "--");
+
+            // 调增金额对应的企业所得税参考：默认按 25% 法定税率估算，小微等优惠税率请自行换算
+            const __extraTaxRate = 0.25;
+            const __renderExtraTax = (elementId, amount) => {
+                const element = document.getElementById(elementId);
+                if (!element) { return; }
+                element.textContent = __adCostZero ? "--" : ('补税参考 ≈ ' + amount.times(__extraTaxRate, 2).toLocaleFixed(2) + '（按25%）');
+            };
+            __renderExtraTax('extraTax_15', this.#reportData.modelReportExt.广告抵扣调增金额_15);
+            __renderExtraTax('extraTax_30', this.#reportData.modelReportExt.广告抵扣调增金额_30);
+        }
     }
     #showEcharts() {
         this.Echarts.showCostStructureChart(this.Echarts.getCostStructureData(this.#reportData));
@@ -218,7 +282,7 @@ class PlanReportManager {
                         <td class="text-end">${item.商品成本_售前损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.商品成本_售中损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.商品成本_售后损失.toLocaleFixed(4)}</td>
-                                                
+
                         <td class="text-end">${new Percentage(item.商品成本_总退款损失.dividedBy(item.商品成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.商品成本_售前损失.dividedBy(item.商品成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.商品成本_售中损失.dividedBy(item.商品成本_有效成本).value).toPercentString(4)}</td>
@@ -258,12 +322,12 @@ class PlanReportManager {
                         <td class="text-end">${item.赠品成本_有效成本.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.赠品成本_额外缴税.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.赠品成本_退款后.toLocaleFixed(4)}</td>
-                        
+
                         <td class="text-end">${item.赠品成本_总退款损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.赠品成本_售前损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.赠品成本_售中损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.赠品成本_售后损失.toLocaleFixed(4)}</td>
-                                                
+
                         <td class="text-end">${new Percentage(item.赠品成本_总退款损失.dividedBy(item.赠品成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.赠品成本_售前损失.dividedBy(item.赠品成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.赠品成本_售中损失.dividedBy(item.赠品成本_有效成本).value).toPercentString(4)}</td>
@@ -313,7 +377,7 @@ class PlanReportManager {
                         <td class="text-end">${item.费用成本_售前损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.费用成本_售中损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.费用成本_售后损失.toLocaleFixed(4)}</td>
-                                                
+
                         <td class="text-end">${new Percentage(item.费用成本_总退款损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.费用成本_售前损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.费用成本_售中损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
@@ -334,7 +398,7 @@ class PlanReportManager {
                         <td class="text-end">${item.费用成本_售前损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.费用成本_售中损失.toLocaleFixed(4)}</td>
                         <td class="text-end">${item.费用成本_售后损失.toLocaleFixed(4)}</td>
-                                                
+
                         <td class="text-end">${new Percentage(item.费用成本_总退款损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.费用成本_售前损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
                         <td class="text-end">${new Percentage(item.费用成本_售中损失.dividedBy(item.费用成本_有效成本).value).toPercentString(4)}</td>
@@ -355,7 +419,7 @@ class PlanReportManager {
                         <td class="text-end">-</td>
                         <td class="text-end">-</td>
                         <td class="text-end">-</td>
-                                                
+
                         <td class="text-end">-</td>
                         <td class="text-end">-</td>
                         <td class="text-end">-</td>
@@ -509,9 +573,9 @@ class PlanReportManager {
             }
 
             // 处理固定支出
-            if (reportData.modelreportEnpenseMNPerOrder && reportData.modelreportEnpenseMNPerOrder.明细) {
+            if (reportData.modelReportEnpenseFixed) {
                 const proportionalCost = {
-                    name: '比例支出',
+                    name: '固定支出',
                     value: reportData.modelReportEnpenseFixed.费用成本.toNumber(),
                     children: []
                 };
