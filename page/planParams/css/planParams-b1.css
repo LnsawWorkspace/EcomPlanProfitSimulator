@@ -464,7 +464,6 @@ body { padding-bottom: 48px !important; }
 body.pp-head-compact .pp-head {
   padding-top: 10px !important;
   padding-bottom: 10px !important;
-  border-bottom: 1px solid var(--ec-line-soft);
 }
 body.pp-head-compact .pp-crumbs { margin-bottom: 4px; }
 body.pp-head-compact .pp-title { font-size: 22px; line-height: 1.15; }
@@ -555,4 +554,72 @@ html, body { overflow-anchor: none; }
   max-height: 48px;
   overflow: hidden;
   transition: max-height .2s ease, opacity .15s ease, margin .2s ease;
+}
+/* 表格最后一行不再画底边，避免和分区之间的分割线重复 */
+.params-card .data-table tbody tr:last-child > td {
+  border-bottom: none !important;
+}
+/* ============================================================
+   实时预览顶部：左侧标签 + 右侧保存状态胶囊
+   ============================================================ */
+.pp-side-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pp-side-topline .pp-side-eyebrow {
+  margin: 0 !important;
+  line-height: 1;
+}
+.pp-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pp-save-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+.pp-save-status.is-saved { color: #2E7D4F; background: rgba(46, 125, 79, .10); }
+.pp-save-status.is-dirty { color: #9A5B00; background: rgba(255, 159, 10, .13); }
+.pp-save-status.is-unsaved { color: #6E6E73; background: rgba(0, 0, 0, .05); }
+
+.pp-preview-hint { font-size: 11px; line-height: 1.6; color: var(--ec-ink-3); }
+.pp-preview-hint:empty { display: none; }
+.pp-preview-hint:not(:empty) { margin: -8px 0 12px; }
+/* 点击左侧步骤时，为吸顶标题 + 顶部导航预留高度 */
+.pp-form .params-card {
+  scroll-margin-top: 152px;
+}
+/* 左右栏吸顶位置跟随标题实际高度，避免标题还没压缩时被压住 */
+.pp-steps,
+.pp-side {
+  top: var(--pp-sticky-top, 144px);
+}
+/* 标题压缩/展开时，左右栏上移下移跟着过渡 */
+.pp-steps,
+.pp-side {
+  transition: top .2s cubic-bezier(.25, .1, .25, 1);
+}
+/* 首屏初始化完成后再允许 top 过渡，避免加载时从默认值滑入 */
+.pp-steps,
+.pp-side {
+  transition: none;
+}
+body.pp-sticky-ready .pp-steps,
+body.pp-sticky-ready .pp-side {
+  transition: top .2s cubic-bezier(.25, .1, .25, 1);
 }

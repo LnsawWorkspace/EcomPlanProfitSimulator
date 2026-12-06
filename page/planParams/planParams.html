@@ -54,7 +54,6 @@
             <div>
                 <div class="pp-crumbs" id="pp-crumbs">工作台 / 方案参数</div>
                 <h1 class="pp-title" id="pp-title">方案参数</h1>
-                <p class="pp-sub">只有售价和付款单量必填 · 右侧实时结论随输入更新</p>
             </div>
             <div class="pp-headactions">
                 <a class="pp-back" id="pp-back-link" href="../workbench/workbench.html">返回工作台</a>
@@ -406,7 +405,11 @@
 
             <aside class="pp-side">
                 <div class="pp-side-card">
-                    <div class="pp-side-eyebrow" id="pp-summary-status">实时预览 · 未保存</div>
+                    <div class="pp-side-topline">
+                        <span class="pp-side-eyebrow">实时预览</span>
+                        <span class="pp-save-status is-unsaved" id="pp-summary-status">方案未修改</span>
+                    </div>
+                    <div class="pp-preview-hint" id="pp-preview-hint"></div>
                     <div class="pp-side-profit">
                         <span class="pp-side-label">利润</span>
                         <span class="pp-side-value" id="pp-summary-profit">待计算</span>

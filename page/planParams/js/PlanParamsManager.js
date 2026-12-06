@@ -36,6 +36,7 @@ class PlanParamsManager {
     #planMeta = undefined;
     #previewTimer = null;
     #lastSavedAt = null;
+    #isDirty = false;
     /**
      * 构造函数
      */
@@ -88,19 +89,44 @@ class PlanParamsManager {
     // 标题区吸顶：滚动后压缩成一条，保留方案名上下文
     #initStickyHead() {
         let compact = false;
+        const head = document.querySelector(".pp-head");
+        const layout = document.querySelector(".pp-layout");
+        let expandedTop = 0;
+        const measureExpandedTop = () => {
+            if (!layout) return;
+            const padding = parseFloat(getComputedStyle(layout).paddingTop) || 0;
+            expandedTop = Math.round(layout.getBoundingClientRect().top + window.scrollY + padding);
+        };
+        const updateStickyTop = () => {
+            // 压缩后固定吸在标题下方；压缩过程统一过渡到终点，避免中途改目标值造成二次跳动
+            const top = compact ? 144 : expandedTop;
+            document.documentElement.style.setProperty("--pp-sticky-top", `${top}px`);
+        };
         const apply = (next) => {
             if (next === compact) return;
             compact = next;
             document.body.classList.toggle("pp-head-compact", compact);
+            requestAnimationFrame(updateStickyTop);
+            setTimeout(updateStickyTop, 240);
         };
         const onScroll = () => {
             const y = window.scrollY;
             // 迟滞区间：收紧用 96，恢复用 40，避免在阈值附近来回触发
             if (!compact && y > 96) apply(true);
             else if (compact && y < 40) apply(false);
+            updateStickyTop();
+        };
+        const onResize = () => {
+            measureExpandedTop();
+            updateStickyTop();
         };
         window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onResize, { passive: true });
+        head?.addEventListener("transitionend", updateStickyTop);
+        measureExpandedTop();
+        updateStickyTop();
         onScroll();
+        requestAnimationFrame(() => document.body.classList.add("pp-sticky-ready"));
     }
     // 数字输入：最多两位小数，输入时就拦截多余位数；失焦只补零、不四舍五入
     #initDecimalFormatting() {
@@ -132,17 +158,37 @@ class PlanParamsManager {
         };
         document.querySelectorAll('input[type="number"]').forEach(pad);
 
-        // 输入时拦截：整数不允许小数点，小数最多两位
+        // 记录选区：全选后直接输入时，应允许覆盖原值，而不是被小数位拦截
+        document.addEventListener("select", (event) => {
+            const input = event.target;
+            if (input?.matches?.('input[type="number"]')) input.dataset.hasSelection = "1";
+        }, true);
+        document.addEventListener("pointerdown", (event) => {
+            const input = event.target;
+            if (input?.matches?.('input[type="number"]')) input.dataset.hasSelection = "0";
+        }, true);
+
+        // 输入时拦截：整数不允许小数点，小数最多两位；有选区时先放行覆盖
         document.addEventListener("keydown", (event) => {
             const input = event.target;
             if (!input?.matches?.('input[type="number"]')) return;
             if (["e", "E", "+", "-"].includes(event.key)) { event.preventDefault(); return; }
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+                input.dataset.hasSelection = "1";
+                return;
+            }
+            const hasSelection = input.dataset.hasSelection === "1";
             const decimals = decimalsOf(input);
             if (event.key === ".") {
-                if (decimals === 0 || input.value.includes(".")) event.preventDefault();
+                if (decimals === 0 || (!hasSelection && input.value.includes("."))) event.preventDefault();
+                input.dataset.hasSelection = "0";
                 return;
             }
             if (/^\d$/.test(event.key)) {
+                if (hasSelection) {
+                    input.dataset.hasSelection = "0";
+                    return;
+                }
                 const parts = input.value.split(".");
                 if (decimals > 0 && parts.length > 1 && parts[1].length >= decimals) event.preventDefault();
             }
@@ -150,7 +196,10 @@ class PlanParamsManager {
 
         // 粘贴/自动填充兜底：截断到允许的小数位
         document.addEventListener("input", (event) => {
-            if (event.target?.matches?.('input[type="number"]')) sanitize(event.target);
+            const input = event.target;
+            if (!input?.matches?.('input[type="number"]')) return;
+            input.dataset.hasSelection = "0";
+            sanitize(input);
         }, true);
 
         // 失焦补零，不做四舍五入
@@ -409,6 +458,8 @@ class PlanParamsManager {
                 this.#showToast.success('方案参数保存成功！', 3000);
                 await this.#updatePlanSummary(paramsData);
                 this.#lastSavedAt = new Date();
+                this.#isDirty = false;
+                this.#updateSaveStatus();
                 this.#schedulePreview(0);
                 try { window.ecomplanDebug?.publish({ data: paramsData.toSerializable() }); } catch (e) { }
                 return true;
@@ -430,6 +481,8 @@ class PlanParamsManager {
         const cards = [...document.querySelectorAll(".pp-form .params-card")];
         if (!list || cards.length === 0) return;
         list.innerHTML = "";
+        // 点击步骤后的目标：即使页面已经到底，也优先高亮用户点的那一步
+        let clickTarget = null;
         cards.forEach((card, index) => {
             const title = card.querySelector(".card-title")?.textContent.trim() || `第 ${index + 1} 步`;
             const id = `pp-sec-${index + 1}`;
@@ -439,6 +492,8 @@ class PlanParamsManager {
             li.querySelector(".t").textContent = title;
             li.querySelector("a").addEventListener("click", (event) => {
                 event.preventDefault();
+                clickTarget = index;
+                setActive(index);
                 card.scrollIntoView({ behavior: "smooth", block: "start" });
             });
             list.appendChild(li);
@@ -447,15 +502,42 @@ class PlanParamsManager {
         const items = [...list.children];
         const setActive = (index) => items.forEach((li, i) => li.classList.toggle("active", i === index));
         setActive(0);
-        if (!("IntersectionObserver" in window)) return;
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => {
-                if (!entry.isIntersecting) return;
-                const index = cards.indexOf(entry.target);
-                if (index >= 0) setActive(index);
-            });
-        }, { rootMargin: "-96px 0px -55% 0px", threshold: 0 });
-        cards.forEach((card) => observer.observe(card));
+
+        // 按滚动位置判断当前步骤：取吸顶标题下方最近的一个模块
+        const head = document.querySelector(".pp-head");
+        let raf = 0;
+        const syncActive = () => {
+            raf = 0;
+            const line = (head?.getBoundingClientRect().bottom || 0) + 24;
+            let active = 0;
+            // 页面已经到底时，最后几个模块通常到不了判断线，直接高亮最后一步
+            const scrollable = document.documentElement.scrollHeight > window.innerHeight + 2;
+            const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+            if (scrollable && atBottom) {
+                active = clickTarget ?? cards.length - 1;
+            } else {
+                cards.forEach((card, index) => {
+                    if (card.getBoundingClientRect().top <= line) active = index;
+                });
+            }
+            setActive(active);
+        };
+        const onScroll = () => {
+            if (!raf) raf = requestAnimationFrame(syncActive);
+        };
+        // 用户自己滚动/点击页面后，取消“点击目标”优先，恢复按位置判断
+        const clearClickTarget = () => { clickTarget = null; };
+        window.addEventListener("wheel", clearClickTarget, { passive: true });
+        window.addEventListener("touchstart", clearClickTarget, { passive: true });
+        window.addEventListener("pointerdown", (event) => {
+            if (!event.target.closest?.("#pp-steps")) clearClickTarget();
+        }, true);
+        window.addEventListener("keydown", (event) => {
+            if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) clearClickTarget();
+        }, true);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onScroll, { passive: true });
+        syncActive();
     }
     /**
      * 实时结论：监听表单/表格变化，用 SimulationCore 即时计算（不落库、不写摘要）。
@@ -464,14 +546,19 @@ class PlanParamsManager {
         const root = document.querySelector("main.params-container");
         if (!root) return;
         const update = () => this.#schedulePreview();
-        root.addEventListener("input", update);
-        root.addEventListener("change", update);
+        const markDirty = () => {
+            this.#isDirty = true;
+            this.#updateSaveStatus();
+            update();
+        };
+        root.addEventListener("input", markDirty);
+        root.addEventListener("change", markDirty);
 
         // 表格行由按钮增删，监听容器变化
         const containers = ["goodsContainer", "giftContainer", "expensePerOrderContainer", "expenseMNPerOrderContainer", "expenseFixedContainer"];
         containers.forEach((key) => {
             const el = this.#elements[key];
-            if (el) new MutationObserver(() => { this.#ensureTableEmptyStates(); update(); }).observe(el, { childList: true });
+            if (el) new MutationObserver(() => { this.#ensureTableEmptyStates(); markDirty(); }).observe(el, { childList: true });
         });
         this.#schedulePreview(0);
     }
@@ -507,9 +594,26 @@ class PlanParamsManager {
         });
     }
 
-    #schedulePreview(delay = 250) {
+    #schedulePreview(delay = 800) {
         clearTimeout(this.#previewTimer);
         this.#previewTimer = setTimeout(() => this.#updatePreview(), delay);
+    }
+
+    // 保存状态：方案未修改 / 方案已保存 / 方案有修改
+    #updateSaveStatus() {
+        const el = document.getElementById("pp-summary-status");
+        if (!el) return;
+        el.classList.remove("is-saved", "is-dirty", "is-unsaved");
+        if (this.#isDirty) {
+            el.textContent = "方案有修改";
+            el.classList.add("is-dirty");
+        } else if (this.#lastSavedAt) {
+            el.textContent = "方案已保存";
+            el.classList.add("is-saved");
+        } else {
+            el.textContent = "方案未修改";
+            el.classList.add("is-unsaved");
+        }
     }
 
     #updatePreview() {
@@ -534,7 +638,8 @@ class PlanParamsManager {
             ids.forEach((id) => setText(id, "—"));
             setText("pp-summary-profit", "待计算");
             document.getElementById("pp-summary-profit")?.classList.remove("is-negative");
-            setText("pp-summary-status", `下一步 · ${block}`);
+            setText("pp-preview-hint", `下一步 · ${block}`);
+            this.#updateSaveStatus();
             return;
         }
         try {
@@ -549,13 +654,15 @@ class PlanParamsManager {
             setText("pp-summary-ad-return-rate", pct(summary.adReturnRate));
             setText("pp-summary-revenue", compactMoney(summary.revenue));
             setText("pp-summary-total-cost", compactMoney(summary.totalCost));
-            setText("pp-summary-status", this.#lastSavedAt ? "已保存 · 预览实时更新" : "实时预览 · 未保存");
+            setText("pp-preview-hint", "");
+            this.#updateSaveStatus();
         } catch (error) {
             console.debug("实时预览计算失败:", error && error.message ? error.message : error);
             ids.forEach((id) => setText(id, "—"));
             setText("pp-summary-profit", "待计算");
             document.getElementById("pp-summary-profit")?.classList.remove("is-negative");
-            setText("pp-summary-status", error && error.message ? `待完善 · ${error.message}` : "待完善 · 请检查输入");
+            setText("pp-preview-hint", error && error.message ? `待完善 · ${error.message}` : "待完善 · 请检查输入");
+            this.#updateSaveStatus();
         }
     }
 
