@@ -66,8 +66,10 @@
         </nav>
         <div class="appbar-spacer"></div>
         <div class="appbar-actions">
-            <span class="space-pill" id="current-workspace-name"></span>
-            <button class="ui-btn ui-btn-ghost ui-btn-sm" id="workspace-show-btn">数据空间</button>
+            <button class="workspace-switcher" id="workspace-show-btn" type="button" title="切换数据空间" aria-label="切换数据空间">
+                <span class="ws-dot"></span>
+                <span id="current-workspace-name">默认工作区</span>
+            </button>
             <button class="ui-btn ui-btn-ghost ui-btn-sm" id="export-data-btn" title="导出全部本地数据为 JSON 备份">导出数据</button>
             <button class="ui-btn ui-btn-ghost ui-btn-sm" id="help-btn">帮助</button>
         </div>
@@ -252,20 +254,46 @@
         </main>
     </div>
 
+    <div id="workspace-backdrop" class="workspace-backdrop u-hidden"></div>
     <div id="workspace-container" class="ui-container workspace-container u-relative u-hidden">
-        <div class="workspace-header">
-            <h5 class="u-mb-0">数据空间</h5>
-            <p>请不要清除浏览器数据（cookie），虽然本网站没有使用cookie，但清除cookie数据会同时清空indexedDB数据，导致数据丢失。请定时手动备份。</p>
-            <div>
-                <button class="ui-btn ui-btn-primary workspace-btn" id="create-space-btn">
-                    <i class="bi bi-plus u-mr-1"></i>
-                    新建</button>
+        <div class="workspace-top">
+            <div class="workspace-header">
+                <div>
+                    <h5 class="u-mb-0">数据空间</h5>
+                    <p class="workspace-subtitle">方案组和方案按空间隔离。切换空间只会改变当前工作区，不会删除数据。</p>
+                </div>
+                <div class="workspace-head-actions">
+                    <button class="ui-btn ui-btn-primary workspace-create-btn" id="create-space-btn">＋ 新建空间</button>
+                    <button class="workspace-close-x" id="workspace-close-btn" type="button" aria-label="关闭数据空间">×</button>
+                </div>
+            </div>
+
+            <div class="workspace-stats">
+                <div class="workspace-stat">
+                    <span>存储配额</span>
+                    <b id="storage-quota">—</b>
+                </div>
+                <div class="workspace-stat">
+                    <span>已使用</span>
+                    <b id="storage-used">—</b>
+                </div>
+                <div class="workspace-stat">
+                    <span>持久化</span>
+                    <b id="persistence" class="is-ok">—</b>
+                </div>
+            </div>
+
+            <div class="workspace-note">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>数据保存在浏览器本地。清除浏览器数据会同时清空所有空间，请定期使用右上角「导出数据」备份。</span>
+            </div>
+
+            <div class="workspace-search search-container">
+                <input type="text" id="workspace-search" placeholder="搜索空间名称或描述..." class="search-input">
+                <i class="bi bi-search search-icon"></i>
             </div>
         </div>
-        <div class="workspace-search search-container">
-            <input type="text" id="workspace-search" placeholder="搜索..." class="search-input">
-            <i class="bi bi-search search-icon"></i>
-        </div>
+
         <div class="workspace-body">
             <table id="workspace-table" class="ui-table ui-table-hover u-align-middle u-mb-0 workspace-table">
                 <thead class="ui-table-head">
@@ -273,36 +301,12 @@
                         <th>名称</th>
                         <th>描述</th>
                         <th>更新时间</th>
-                        <th>备份时间</th>
-                        <th style="width:200px">操作</th>
+                        <th style="width:190px" class="u-text-end">操作</th>
                     </tr>
                 </thead>
                 <tbody id="workspace-table-body">
-                    <tr>
-                        <td>ws_001</td>
-                        <td>默认空间</td>
-                        <td>系统默认</td>
-                        <td>2025-11-25 10:00:00</td>
-                        <td>2025-11-25 10:00:00</td>
-                        <td class="workspace-btn-group">
-                            <button class="ui-btn ui-btn-warning workspace-btn">修改</button>
-                            <button class="ui-btn ui-btn-danger workspace-btn">删除</button>
-                            <button class="ui-btn ui-btn-success workspace-btn">激活</button>
-                        </td>
-                    </tr>
                 </tbody>
             </table>
-        </div>
-        <div class="workspace-footer">
-            <div class="workspace-footer-info">
-                <div>当前存储配额：<span id="storage-quota">256GB</span></div>
-                <div>已使用：<span id="storage-used">12MB</span></div>
-                <div>持久化：<span id="persistence">是</span></div>
-                <div class="u-danger">请定期备份数据。</div>
-            </div>
-            <div class="workspace-footer-btn">
-                <button id="workspace-close-btn" class="ui-btn ui-btn-secondary ui-btn-lg">关闭</button>
-            </div>
         </div>
     </div>
 

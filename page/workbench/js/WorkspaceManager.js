@@ -155,7 +155,7 @@ class WorkspaceManager {
 			// 如果不延迟，死活找不到这个名称刷新闪烁的原因，难道是速度太快了？
 			// 动画样式不能完全解决，到底是哪里的问题，非得延迟10毫秒才能避免闪烁？
 			setTimeout(() => {
-				this.#elements.currentWorkspaceName.textContent = `当前空间：${this.#workbenchData.currentWorkspace.name}`;
+				this.#elements.currentWorkspaceName.textContent = this.#workbenchData.currentWorkspace.name;
 			}, 50);
 		}
 	}
@@ -197,32 +197,36 @@ class WorkspaceManager {
 		const { workspaceTableBody } = this.#elements;
 		if (!workspaceTableBody) return;
 
-		// 清空列表
 		workspaceTableBody.innerHTML = '';
 
-		filteredWorkspaces.forEach(workspace => {
-			// 创建工作区卡片元素
+		// 当前空间排在最前
+		const rows = [...filteredWorkspaces].sort((a, b) => Number(b.enabled) - Number(a.enabled));
+		rows.forEach((workspace) => {
+			const isCurrent = workspace.enabled === true;
 			const workspaceItem = document.createElement('tr');
 			workspaceItem.dataset.workspaceId = workspace.id;
+			if (isCurrent) workspaceItem.classList.add('is-current');
 			workspaceItem.innerHTML = `
-                <td>${workspace.name}</td>
-                <td>${workspace.description || '-'}</td>
-                <td>${workspace.updatedAt}</td>
-                <td>${workspace.backupAt || '-'}</td>
-                    <td class="workspace-btn-group">
-                        <button class="ui-btn ui-btn-warning workspace-btn workspace-edit-btn">修改</button>
-                        <button class="ui-btn ui-btn-danger workspace-btn workspace-remove-btn">删除</button>
-                        <button class="ui-btn ui-btn-success workspace-btn workspace-activate-btn">激活</button>
-                    </td>
-            `;
+				<td>
+					<div class="ws-name-row"><span class="ws-name">${workspace.name}</span>${isCurrent ? '<span class="ws-current-badge">当前</span>' : ''}</div>
+				</td>
+				<td class="ws-desc">${workspace.description || '—'}</td>
+				<td class="ws-time">${workspace.updatedAt}</td>
+				<td class="workspace-op-cell">
+					<div class="workspace-btn-group">
+						<button class="workspace-action workspace-edit-btn" type="button">修改</button>
+						<button class="workspace-action is-danger workspace-remove-btn" type="button">删除</button>
+						${isCurrent ? '' : '<button class="workspace-action is-primary workspace-activate-btn" type="button">切换</button>'}
+					</div>
+				</td>
+			`;
 			workspaceTableBody.appendChild(workspaceItem);
 
 			workspaceItem.querySelector('.workspace-edit-btn').addEventListener('click', () => this.#openEditWorkspaceModal_Modify(workspace.id));
 			workspaceItem.querySelector('.workspace-remove-btn').addEventListener('click', () => this.openRemoveWorkspaceModal(workspace.id, workspace.name));
-			workspaceItem.querySelector('.workspace-activate-btn').addEventListener('click', () => this.#enableWorkspace(workspace.id));
+			workspaceItem.querySelector('.workspace-activate-btn')?.addEventListener('click', () => this.#enableWorkspace(workspace.id));
 		});
 	}
-
 	/**
 	 * 打开新建工作区模态框
 	 */

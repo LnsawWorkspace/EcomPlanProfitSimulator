@@ -136,6 +136,7 @@ class Workbench {
 			workspaceCloseBtn: 'workspace-close-btn',
 			workbenchContainer: 'workbench-container',
 			workspaceContainer: 'workspace-container',
+			workspaceBackdrop: 'workspace-backdrop',
 
 			createSpaceBtn: 'create-space-btn',
 			workspaceTable: 'workspace-table',
@@ -339,6 +340,7 @@ class Workbench {
 			['workspaceShowBtn', () => this.#showWorkspace()],
 			['helpBtn', () => this.#modals['help-modal']?.show()],
 			['workspaceCloseBtn', () => this.#closeWorkspace()],
+			['workspaceBackdrop', () => this.#closeWorkspace()],
 			['createSpaceBtn', () => this.#WorkspaceManager.openEditWorkspaceModal_Create()],
 			['removeSpaceBtn', () => this.#WorkspaceManager.openRemoveWorkspaceModal()],
 			['saveWorkspaceBtn', () => this.#WorkspaceManager.saveWorkspace()],
@@ -350,6 +352,14 @@ class Workbench {
 		for (const [elementKey, handler] of clickListeners) {
 			this.#elements[elementKey]?.addEventListener('click', handler);
 		}
+
+		// Esc 关闭数据空间面板（有弹窗时不抢 Esc）
+		document.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape') return;
+			if (this.#elements.workspaceContainer?.classList.contains('u-hidden')) return;
+			if (document.querySelector('.ui-dialog.show')) return;
+			this.#closeWorkspace();
+		});
 
 		// 监听搜索框输入事件
 		this.#elements.groupSearchInput?.addEventListener('input', (e) => {
@@ -555,12 +565,14 @@ class Workbench {
 		this.#elements.workbenchContainer.classList.add('u-hidden');
 		//显示 workspace-container
 		this.#elements.workspaceContainer.classList.remove('u-hidden');
+		this.#elements.workspaceBackdrop?.classList.remove('u-hidden');
 
 		this.#WorkspaceManager.requestPersistence();
 	}
 	#closeWorkspace() {
 		//隐藏 workspace-container
 		this.#elements.workspaceContainer.classList.add('u-hidden');
+		this.#elements.workspaceBackdrop?.classList.add('u-hidden');
 		//显示 workbench-container
 		this.#elements.workbenchContainer.classList.remove('u-hidden');
 	}

@@ -958,3 +958,296 @@ body.wb-head-compact.wb-searching #plan-content {
   padding-top: 58px !important;
   box-sizing: border-box;
 }
+/* ============================================================
+   数据空间：顶部切换器 + 管理面板重写（2026-12-06）
+   ============================================================ */
+body .workspace-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: #F5F5F7;
+  color: #1D1D1F;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+body .workspace-switcher:hover { background: #E8E8ED; }
+body .workspace-switcher:focus-visible { outline: 2px solid #0071E3; outline-offset: 2px; }
+body .workspace-switcher .ws-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0071E3;
+  flex: 0 0 auto;
+}
+body .workspace-switcher .ws-chevron {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #86868B;
+  border-bottom: 1.5px solid #86868B;
+  transform: rotate(45deg) translateY(-2px);
+  margin-left: 1px;
+  flex: 0 0 auto;
+}
+body #current-workspace-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  font: inherit !important;
+  color: inherit !important;
+  animation: none !important;
+}
+
+/* 管理面板 */
+body #workspace-container {
+  width: min(980px, calc(100vw - 48px)) !important;
+  max-width: 980px !important;
+  padding: 36px 44px !important;
+}
+body .workspace-header {
+  align-items: flex-start !important;
+  gap: 24px;
+  padding-bottom: 6px !important;
+}
+body .workspace-header h5 {
+  font-size: 34px !important;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+}
+body .workspace-subtitle {
+  font-size: 13px !important;
+  color: var(--ec-ink-3) !important;
+  margin: 8px 0 0 !important;
+  max-width: 560px;
+  line-height: 1.6;
+}
+body .workspace-create-btn {
+  height: 34px !important;
+  padding: 0 16px !important;
+  font-size: 13px !important;
+  flex: 0 0 auto;
+}
+body .workspace-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 20px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #F5F5F7;
+  color: #6E6E73;
+  font-size: 12px;
+  line-height: 1.6;
+}
+body .workspace-note .bi { font-size: 14px; color: #A2544E; margin-top: 1px; flex: 0 0 auto; }
+body .workspace-search { width: min(360px, 100%) !important; margin: 22px 0 6px !important; }
+
+body .workspace-table { border: none !important; }
+body .workspace-table thead th {
+  padding: 10px 10px !important;
+  font-size: 11px !important;
+  border-bottom: 1px solid var(--ec-line) !important;
+}
+body .workspace-table tbody td {
+  padding: 16px 10px !important;
+  border-bottom: 1px solid var(--ec-line-soft) !important;
+  font-size: 13px !important;
+}
+body .workspace-table tbody tr.is-current td { background: #F5F5F7 !important; }
+body .workspace-table tbody tr.is-current td:first-child { border-radius: 10px 0 0 10px; }
+body .workspace-table tbody tr.is-current td:last-child { border-radius: 0 10px 10px 0; }
+body .ws-name-row { display: flex; align-items: center; gap: 8px; }
+body .ws-name { font-size: 15px; font-weight: 600; color: var(--ec-ink); }
+body .ws-current-badge {
+  font-size: 10px;
+  line-height: 1;
+  color: #0071E3;
+  background: rgba(0, 113, 227, .10);
+  padding: 3px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+body .ws-desc { color: var(--ec-ink-2) !important; }
+body .ws-time { color: var(--ec-ink-3) !important; font-size: 12px !important; white-space: nowrap; }
+body .workspace-btn-group { display: flex !important; justify-content: flex-end; align-items: center; gap: 14px !important; }
+body .workspace-action {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: #0071E3;
+  cursor: pointer;
+  white-space: nowrap;
+}
+body .workspace-action:hover { text-decoration: underline; }
+body .workspace-action.is-primary { font-weight: 500; }
+body .workspace-action.is-danger { color: #86868B; }
+body .workspace-action.is-danger:hover { color: #D70015; text-decoration: none; }
+body .workspace-table th:last-child, body .workspace-table td:last-child { text-align: right; }
+/* 数据空间细节修正 */
+body .workspace-switcher #current-workspace-name { line-height: 1 !important; }
+body .workspace-switcher .ws-chevron { transform: rotate(45deg); margin-top: 0; }
+
+/* 管理面板不要贴着 appbar，改为完整圆角浮层 */
+body #workspace-container {
+  top: 80px !important;
+  bottom: 32px !important;
+  border-radius: 20px !important;
+}
+
+/* 操作列：td 保持 table-cell，内部 div 做 flex，保证与行等高 */
+body .workspace-op-cell { vertical-align: middle !important; }
+body .workspace-op-cell .workspace-btn-group {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px !important;
+  min-height: 22px;
+}
+/* ============================================================
+   数据空间面板：吸顶头部 + 状态栏 + 遮罩关闭（2026-12-06）
+   ============================================================ */
+body .workspace-backdrop {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(29, 29, 31, .28);
+  z-index: 55;
+}
+body .workspace-backdrop.u-hidden { display: none !important; }
+
+body #workspace-container {
+  display: none;
+  flex-direction: column;
+  top: 80px !important;
+  bottom: 32px !important;
+  padding: 0 !important;
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  z-index: 60 !important;
+}
+body #workspace-container:not(.u-hidden) { display: flex !important; }
+
+body .workspace-top {
+  flex: 0 0 auto;
+  padding: 30px 44px 0;
+  background: #fff;
+}
+body .workspace-header { padding-bottom: 0 !important; }
+body .workspace-head-actions { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+body .workspace-close-x {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #86868B;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+body .workspace-close-x:hover { background: #F5F5F7; color: #1D1D1F; }
+
+body .workspace-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  background: #F5F5F7;
+  border-radius: 14px;
+  padding: 15px 20px;
+  margin-top: 18px;
+}
+body .workspace-stat { padding: 0 20px; }
+body .workspace-stat:first-child { padding-left: 0; }
+body .workspace-stat + .workspace-stat { border-left: 1px solid #D2D2D7; }
+body .workspace-stat span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #86868B;
+  margin-bottom: 4px;
+}
+body .workspace-stat b {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1D1D1F;
+  font-variant-numeric: tabular-nums;
+}
+body .workspace-stat b.is-ok::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2E7D4F;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+body .workspace-note {
+  margin-top: 14px !important;
+  padding: 10px 12px !important;
+  background: #FFF9EC !important;
+  color: #6E6E73 !important;
+}
+body .workspace-note .bi { color: #8A6D1D !important; }
+
+body .workspace-search {
+  width: min(340px, 100%) !important;
+  margin: 18px 0 10px !important;
+}
+
+body .workspace-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  padding: 0 44px 28px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+body .workspace-body::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+/* 列表表头也吸顶，滚动时保留列名 */
+body .workspace-body .workspace-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #FFFFFF !important;
+}
+/* 空间切换器：去掉箭头，名称垂直居中 */
+body .workspace-switcher { padding: 0 13px 0 11px; gap: 7px; }
+body #current-workspace-name {
+  display: inline-block !important;
+  height: 32px !important;
+  line-height: 32px !important;
+  padding: 0 !important;
+  vertical-align: middle;
+}
+/* 覆盖旧的 line-height:1 !important，真正让文字行盒居中 */
+body .workspace-switcher #current-workspace-name {
+  line-height: 32px !important;
+}
+/* 数据空间列表表头居中 */
+body .workspace-table thead th,
+body .workspace-table thead th:last-child { text-align: center !important; }
+/* 数据空间表头跟列内容对齐，而不是统一居中 */
+body .workspace-table thead th:nth-child(1),
+body .workspace-table thead th:nth-child(2),
+body .workspace-table thead th:nth-child(3) { text-align: left !important; }
+body .workspace-table thead th:nth-child(4) { text-align: right !important; }
