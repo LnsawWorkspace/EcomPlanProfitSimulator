@@ -1,0 +1,269 @@
+/* ============================================================
+   分析图页 · B1 外壳（工作台/参数页/报告页同一套语言）
+   只负责"外壳"：顶栏 / 页头 / 筛选条 / 图表卡片；
+   图表本身仍是 ECharts，配色与坐标轴由各页 option 决定。
+   目标：6 个图页共用这一个文件（本轮先给 ROI 图页用）。
+   ============================================================ */
+
+/* ui.css 的顶栏组件引用 --ec-* 令牌；图页不定义它们会像报告页那样缺底色，这里映射到 --ui-* */
+:root {
+  --ec-ink: var(--ui-ink);
+  --ec-ink-2: var(--ui-ink-2);
+  --ec-ink-3: var(--ui-ink-3);
+  --ec-line: var(--ui-line);
+  --ec-line-soft: var(--ui-line-soft);
+  --ec-fill: var(--ui-fill);
+  --ec-blue: var(--ui-blue);
+  --ec-blue-hover: var(--ui-blue-hover);
+  --ec-green: var(--ui-green);
+  --ec-font: "Sarasa Mono SC", ui-monospace, "DengXian", "Microsoft YaHei UI", "Microsoft YaHei", monospace;
+}
+
+body {
+  margin: 0;
+  background: #FFFFFF;
+  color: var(--ui-ink);
+  font-family: var(--ec-font);
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-font-smoothing: auto;
+}
+
+/* 隐藏页面滚动条（与参数页/报告页一致，仍可滚动） */
+html { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* 关掉滚动锚定：图表是异步渲染的，锚定会把视口推走 */
+html, body { overflow-anchor: none; }
+
+/* ---------- 页面容器 ---------- */
+.gb-page {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 32px 48px 64px;
+}
+
+/* ---------- 页头 ---------- */
+.gb-head { margin-bottom: 24px; }
+.gb-crumbs {
+  font-size: 12px;
+  color: var(--ui-ink-3);
+  margin-bottom: 10px;
+}
+.gb-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.gb-plan-name {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--ui-ink);
+}
+.gb-kind {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ui-ink-3);
+}
+
+
+/* 参数条：商品 / ROI 扫描区间 分组 */
+.gb-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 16px 20px 18px;
+  margin-bottom: 16px;
+  background: var(--ui-fill);
+  border-radius: 16px;
+}
+.gb-group { display: flex; align-items: flex-end; }
+.gb-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.gb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  width: 132px;
+}
+.gb-field > span {
+  font-size: 12px;
+  color: var(--ui-ink-3);
+  line-height: 1;
+}
+.gb-field .ui-input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 10px;
+  background: #FFFFFF;
+  font-size: 14px;
+  color: var(--ui-ink);
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  transition: border-color .14s ease-out, box-shadow .14s ease-out;
+}
+.gb-field .ui-input:focus {
+  border-color: var(--ui-blue);
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, .12);
+  outline: none;
+}
+.gb-divider {
+  width: 1px;
+  height: 38px;
+  background: var(--ui-line-soft);
+  align-self: flex-end;
+}
+.gb-points {
+  font-size: 12px;
+  line-height: 38px;
+  color: var(--ui-ink-3);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.gb-points.is-over { color: #D5334E; }
+.gb-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: #FFFFFF;
+  background: var(--ui-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+  cursor: pointer;
+  margin-left: auto;
+  transition: background .16s ease-out, box-shadow .16s ease-out, transform .06s ease-out;
+}
+.gb-go:hover {
+  background: #333336;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .14);
+}
+.gb-go:active { transform: translateY(1px); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.gb-go:focus-visible { outline: 2px solid var(--ui-blue); outline-offset: 2px; }
+.gb-go-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+.gb-go.is-busy {
+  background: #6E6E73;
+  cursor: progress;
+  pointer-events: none;
+}
+.gb-go.is-busy .gb-go-icon { animation: gb-go-spin .9s linear infinite; }
+@keyframes gb-go-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- 图表卡片 ---------- */
+.gb-chart-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 16px;
+  padding: 12px 12px 8px;
+}
+
+/* 统一的计算中遮罩（各图页共用） */
+.gb-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .82);
+  font-size: 13px;
+  color: var(--ui-ink-2);
+}
+.gb-loading[hidden] { display: none; }
+.gb-loading-text { font-variant-numeric: tabular-nums; }
+.gb-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(29, 29, 31, .12);
+  border-top-color: var(--ui-ink);
+  border-radius: 50%;
+  animation: gb-spin .8s linear infinite;
+}
+@keyframes gb-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+#roi-graph-container,
+#roi-graph-container-d3 {
+  width: 100%;
+  height: 600px;
+}
+.gb-chart-card--compare { margin-top: 16px; }
+.gb-chart-cap {
+  padding: 2px 4px 8px;
+  font-size: 12px;
+  color: var(--ui-ink-3);
+}
+
+/* 指标切换胶囊（D3 图顶部） */
+.rg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 4px 10px;
+}
+.rg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--ui-ink-2);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .14s ease-out, color .14s ease-out, border-color .14s ease-out;
+}
+.rg-chip:hover { background: var(--ui-fill); }
+.rg-chip i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.rg-chip.is-on {
+  background: var(--ui-ink);
+  border-color: var(--ui-ink);
+  color: #FFFFFF;
+}
+.rg-svg-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+
+@media (max-width: 1100px) {
+  .gb-page { padding: 24px 24px 48px; }
+  .gb-plan-name { font-size: 32px; }
+  .gb-go { margin-left: 0; }
+}

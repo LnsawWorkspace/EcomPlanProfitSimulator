@@ -22,6 +22,7 @@ import { SimulationCore } from "../../../service/SimulationCore.js";
 
 import Percentage from '../../../infrastructure/Percentage.js';
 import Money from '../../../infrastructure/Money.js';
+import { renderRoiGraph } from './report/roiGraphD3.js';
 
 class PlanReportRoiGraphManager {
     #showToast = {};
@@ -45,7 +46,7 @@ class PlanReportRoiGraphManager {
         this.#initializeElements();
         this.#initializeEventListeners();
         await this.#initPlanReport();
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el))
+        this.#syncPointHint();
         Decimal.set({ precision: 40 });
     }
     /**
@@ -93,10 +94,59 @@ class PlanReportRoiGraphManager {
         for (const [elementKey, handler] of clickListeners) {
             this.#elements[elementKey]?.addEventListener('click', handler);
         }
+
+        ['roi-graph-start', 'roi-graph-step', 'roi-graph-end'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', () => this.#syncPointHint());
+        });
+        this.#syncPointHint();
     }
-    /**
-     * 初始化方案报告
-     */
+
+    // 生成按钮的忙碌态：计算期间置灰转圈并临时改文案
+    #setBusy(busy) {
+        const loading = document.getElementById('roi-graph-loading');
+        if (loading) loading.hidden = !busy;
+
+        const btn = document.getElementById('roi-graph-generate-btn');
+        if (!btn) return;
+        btn.classList.toggle('is-busy', busy);
+        const text = btn.querySelector('.gb-go-text');
+        if (text) text.textContent = busy ? '计算中…' : '重新生成分析图';
+    }
+
+    // 参数条上的点位数量提示：按 结束 − 起始 ÷ 步进 估算，超过 1000 标红
+    #syncPointHint() {
+        const hint = document.getElementById('roi-graph-points');
+        if (!hint) return;
+        const start = parseFloat(document.getElementById('roi-graph-start').value);
+        const end = parseFloat(document.getElementById('roi-graph-end').value);
+        const step = parseFloat(document.getElementById('roi-graph-step').value);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(step) || step <= 0 || end <= start) {
+            hint.textContent = '—';
+            hint.classList.remove('is-over');
+            return;
+        }
+        const count = Math.floor((end - start) / step + 1e-9) + 1;
+        hint.textContent = '共 ' + count + ' 个点' + (count > 1000 ? '（超上限 1000）' : '');
+        hint.classList.toggle('is-over', count > 1000);
+    }
+    // 外壳同步：面包屑 / 方案名 / 标签页标题 / 顶栏链接（6 个图页共用同一套外壳）
+    #syncShell() {
+        if (!this.#planMeta || !this.#workspace || !this.#planGroup) return;
+        const crumbs = document.querySelector('.main-title');
+        if (crumbs) {
+            crumbs.textContent = `${this.#workspace.name} / ${this.#planGroup.name} / ${this.#planMeta.name}`;
+        }
+        const nameEl = document.getElementById('graph-plan-name');
+        if (nameEl) nameEl.textContent = this.#planMeta.name;
+        document.title = `${this.#planMeta.name} - ROI 分析图`;
+        const reportLink = document.getElementById('appbar-report-link');
+        if (reportLink) {
+            reportLink.setAttribute('href', `/page/planReport/planReport.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`);
+        }
+        const spaceName = document.getElementById('current-workspace-name');
+        if (spaceName) spaceName.textContent = this.#workspace.name;
+    }
+
     async #initPlanReport() {
         //从url获取planId参数
         const urlParams = new URLSearchParams(window.location.search);
@@ -124,13 +174,7 @@ class PlanReportRoiGraphManager {
                 if (this.#planMeta) {
                     this.#planParams = await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id);
                     if (this.#planParams) {
-                        // 修改 .main-title 下的H1的内容
-                        if (this.#planMeta && this.#planMeta.name) {
-                            const titleElement = document.querySelector('.main-title');
-                            if (titleElement) {
-                                titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
-                            }
-                        }
+                        this.#syncShell();
                         document.getElementById('roi-graph-salePrice').value = this.#planParams.modelPlanParamsSale.salePrice.toString();
                         document.getElementById('roi-graph-orderQuantity').value = this.#planParams.modelPlanParamsSale.payOrderQuantity.toString();
                         this.#simulationCore = new SimulationCore();
@@ -158,13 +202,7 @@ class PlanReportRoiGraphManager {
                 if (this.#planMeta) {
                     this.#planParams = await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id);
                     if (this.#planParams) {
-                        // 修改 .main-title 下的H1的内容
-                        if (this.#planMeta && this.#planMeta.name) {
-                            const titleElement = document.querySelector('.main-title');
-                            if (titleElement) {
-                                titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
-                            }
-                        }
+                        this.#syncShell();
                         this.#showReport();
                     } else {
                         this.#hidePage();
@@ -222,12 +260,25 @@ class PlanReportRoiGraphManager {
         roiEnd = roiEnd.toDecimalPlaces(4, Decimal.ROUND_DOWN);
         document.getElementById('roi-graph-end').value = roiEnd.toString();
 
-        this.Echarts.Loading();
+        // 点位数量上限：范围 × 步进换算出的点数不得超过 1000，超出则拒绝计算
+        const pointCount = Math.floor(roiEnd.minus(roiStart).toNumber() / roiStep.toNumber() + 1e-9) + 1;
+        if (pointCount > 1000) {
+            this.#showToast.error('点位数量 ' + pointCount + ' 超过上限 1000，请缩小 ROI 范围或加大步进');
+            return;
+        }
+
+        // this.Echarts.Loading();   // ECharts 已停用（保留代码，随时可恢复）
+        this.#setBusy(true);
         const worker = new Worker('js/planReportRoiGraphWork.js', { type: 'module' });
+        worker.onerror = () => {
+            this.#setBusy(false);
+            this.#showToast.error('分析图计算失败，请重试');
+        };
         worker.postMessage({ roiStart: roiStart.toString(), roiEnd: roiEnd.toString(), roiStep: roiStep.toString(), planParams: this.#planParams.toSerializable() });
         worker.onmessage = (e) => {
             // 计算完成
             worker.terminate();
+            this.#setBusy(false);
             const results = [];
             for (const resultData of e.data) {
                 const planReport = Entity_PlanReport.parse(resultData);
@@ -235,8 +286,29 @@ class PlanReportRoiGraphManager {
             }
             // 做额外的分析
             this.Echarts.ExtendedAnalysis.intervalOrderProfitDemandDecrease(results);
-            this.Echarts.init(results);
+            // ECharts 与 D3 同时渲染：原容器给 ECharts，新容器给 D3，便于对照
+            // this.Echarts.init(results);   // ECharts 已停用（保留代码，随时可恢复）
+            this.#renderD3(results);
+
         };
+    }
+    // D3 渲染（report/roiGraphD3.js），并把 series 形状按原契约发布给技能侧
+    #renderD3(results) {
+        const container = document.getElementById('roi-graph-container-d3');
+        const built = renderRoiGraph(container, results);
+        if (!built || !built.x || !built.x.length) return;
+        const graph = { type: 'line', x: built.x, series: built.series };
+        const s0 = (graph.series[0] && graph.series[0].data) || [0];
+        const profitSeries = graph.series.find(s => s.name === '利润') || { data: [0] };
+        const pd = profitSeries.data;
+        const graphFingerprint = 'line:' + graph.x.length + ':' + graph.x[0] + ':' + graph.x[graph.x.length - 1]
+            + ':' + s0[0] + ':' + s0[s0.length - 1] + ':' + pd[0] + ':' + pd[pd.length - 1];
+        graph.scanInputs = {};
+        ['roi-graph-start', 'roi-graph-step', 'roi-graph-end', 'roi-graph-salePrice', 'roi-graph-orderQuantity'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) graph.scanInputs[id] = el.value;
+        });
+        try { window.ecomplanDebug?.publish({ graph: graph, graphFingerprint: graphFingerprint }); } catch (error) { /* 观测接口异常不影响绘图 */ }
     }
     Echarts = {
         ExtendedAnalysis: {
@@ -435,8 +507,14 @@ class PlanReportRoiGraphManager {
         },
         legend: {
             type: "plain",
-            width: "100%",
+            width: "90%",
+            left: "center",
             top: "0%",
+            itemGap: 16,
+            itemWidth: 10,
+            itemHeight: 10,
+            icon: "roundRect",
+            textStyle: { fontSize: 12, color: "#6E6E73" },
             data: [
                 '利润',
                 '利润率',
@@ -681,9 +759,10 @@ class PlanReportRoiGraphManager {
                     top: '0%',
                 },
                 grid: {
-                    top: '10%',
+                    top: '12%',
                     left: '2%',
                     right: '2%',
+                    bottom: 56,
                 },
                 legend: this.legend,
                 dataZoom: [
@@ -694,6 +773,19 @@ class PlanReportRoiGraphManager {
                         filterMode: 'filter',
                         start: 0,
                         end: 100,
+                        height: 20,
+                        bottom: 8,
+                        borderColor: 'transparent',
+                        backgroundColor: '#F5F5F7',
+                        fillerColor: 'rgba(0, 0, 0, .06)',
+                        handleStyle: { color: '#FFFFFF', borderColor: '#C7C7CC' },
+                        moveHandleStyle: { color: '#C7C7CC' },
+                        dataBackground: { lineStyle: { color: '#D2D2D7' }, areaStyle: { color: 'transparent' } },
+                        selectedDataBackground: {
+                            lineStyle: { color: '#86868B' },
+                            areaStyle: { color: 'rgba(0, 0, 0, .04)' },
+                        },
+                        textStyle: { color: '#86868B', fontSize: 11 },
                     },
                 ],
                 xAxis: {
