@@ -22,6 +22,7 @@ import { SimulationCore } from "../../../service/SimulationCore.js";
 
 import Percentage from '../../../infrastructure/Percentage.js';
 import Money from '../../../infrastructure/Money.js';
+import { renderVolumeGraph } from './report/volumeGraphD3.js';
 import Integer from '../../../infrastructure/Integer.js';
 class PlanReportSaleGraphManager {
     #showToast = {};
@@ -45,7 +46,6 @@ class PlanReportSaleGraphManager {
         this.#initializeElements();
         this.#initializeEventListeners();
         await this.#initPlanReport();
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el))
         Decimal.set({ precision: 40 });
     }
     /**
@@ -93,6 +93,10 @@ class PlanReportSaleGraphManager {
         for (const [elementKey, handler] of clickListeners) {
             this.#elements[elementKey]?.addEventListener('click', handler);
         }
+
+        ['volume-graph-start', 'volume-graph-step', 'volume-graph-end'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', () => this.#syncPointHint());
+        });
     }
     /**
      * 初始化方案报告
@@ -125,12 +129,7 @@ class PlanReportSaleGraphManager {
                     this.#planParams = await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id);
                     if (this.#planParams) {
                         // 修改 .main-title 下的H1的内容
-                        if (this.#planMeta && this.#planMeta.name) {
-                            const titleElement = document.querySelector('.main-title');
-                            if (titleElement) {
-                                titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
-                            }
-                        }
+                        this.#syncShell();
                         // 未必能拿到这个roi，如果拿不到, 需要直接锁定这个输入框，设置为0，并且提示用户在方案参数中设置roi才可以调整这个值
                         if (!this.#planParams.modelPlanParamsAdvertising) {
                             document.getElementById('volume-graph-roi').disabled = true;
@@ -148,6 +147,7 @@ class PlanReportSaleGraphManager {
                         document.getElementById('volume-graph-end').value = this.#planParams.modelPlanParamsSale.payOrderQuantity.plus(new Integer(500)).toString();
 
                         this.#simulationCore = new SimulationCore();
+                        this.#syncPointHint();
                         this.#showReport();
                     } else {
                         this.#hidePage();
@@ -199,7 +199,7 @@ class PlanReportSaleGraphManager {
     }
 
     #showReport() {
-        this.Echarts.Loading();
+        // this.Echarts.Loading();   // ECharts 加载态已停用（保留代码）
         if (this.#planParams.modelPlanParamsAdvertising) {
             this.#planParams.modelPlanParamsAdvertising.roi = new Decimal(document.getElementById('volume-graph-roi').value);
         }
@@ -232,20 +232,104 @@ class PlanReportSaleGraphManager {
         saleEnd = saleEnd.toDecimalPlaces(4, Decimal.ROUND_DOWN);
         document.getElementById('volume-graph-end').value = saleEnd.toString();
 
+        const pointCount = Math.floor(saleEnd.minus(saleStart).toNumber() / saleStep.toNumber() + 1e-9) + 1;
+        if (pointCount > 1000) {
+            this.#showToast.error('点位数量 ' + pointCount + ' 超过上限 1000，请缩小单量范围或加大步进');
+            return;
+        }
+
+        this.#setBusy(true);
         const worker = new Worker('js/planReportVolumeGraphWork.js', { type: 'module' });
+        worker.onerror = () => {
+            this.#setBusy(false);
+            this.#showToast.error('分析图计算失败，请重试');
+        };
         worker.postMessage({ saleStart: saleStart.toString(), saleEnd: saleEnd.toString(), saleStep: saleStep.toString(), planParams: this.#planParams.toSerializable() });
         worker.onmessage = (e) => {
             // 计算完成
             worker.terminate();
+            this.#setBusy(false);
             const results = [];
             for (const resultData of e.data) {
                 const planReport = Entity_PlanReport.parse(resultData);
                 results.push(planReport);
             }
-            console.log('计算完成，结果：', results);
-            this.Echarts.init(results);
+            // this.Echarts.init(results);   // ECharts 渲染已停用（代码保留）
+            this.#renderD3(results);
         };
     }
+    // 页面外壳：面包屑 / 方案名 / 标签页标题 / 顶栏链接（6 个图页共用同一套）
+    #syncShell() {
+        if (!this.#planMeta || !this.#workspace || !this.#planGroup) return;
+        const crumbs = document.querySelector('.main-title');
+        if (crumbs) {
+            crumbs.textContent = `${this.#workspace.name} / ${this.#planGroup.name} / ${this.#planMeta.name}`;
+        }
+        const nameEl = document.getElementById('graph-plan-name');
+        if (nameEl) nameEl.textContent = this.#planMeta.name;
+        document.title = `${this.#planMeta.name} - 单量分析图`;
+        const reportLink = document.getElementById('appbar-report-link');
+        if (reportLink) {
+            reportLink.setAttribute('href', `/page/planReport/planReport.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`);
+        }
+        const wsName = document.getElementById('current-workspace-name');
+        if (wsName) wsName.textContent = this.#workspace.name;
+    }
+
+    // 生成按钮与图表遮罩的忙碌态
+    #setBusy(busy) {
+        const loading = document.getElementById('volume-graph-loading');
+        if (loading) loading.hidden = !busy;
+
+        const btn = document.getElementById('volume-graph-generate-btn');
+        if (!btn) return;
+        btn.classList.toggle('is-busy', busy);
+        const text = btn.querySelector('.gb-go-text');
+        if (text) text.textContent = busy ? '计算中…' : '重新生成分析图';
+    }
+
+    // 参数条上的点位数量提示：按 结束 − 开始 ÷ 步进 估算，超过 1000 标红
+    #syncPointHint() {
+        const hint = document.getElementById('volume-graph-points');
+        if (!hint) return;
+        const start = parseFloat(document.getElementById('volume-graph-start').value);
+        const end = parseFloat(document.getElementById('volume-graph-end').value);
+        const step = parseFloat(document.getElementById('volume-graph-step').value);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(step) || step <= 0 || end <= start) {
+            hint.textContent = '—';
+            hint.classList.remove('is-over');
+            return;
+        }
+        const count = Math.floor((end - start) / step + 1e-9) + 1;
+        hint.textContent = '共 ' + count + ' 个点' + (count > 1000 ? '（超上限 1000）' : '');
+        hint.classList.toggle('is-over', count > 1000);
+    }
+
+    // D3 渲染 + 发布 __ecomplan.graph（series 与该页 ECharts 版一致）
+    #renderD3(results) {
+        const container = document.getElementById('volume-graph-container-d3');
+        if (!container) return;
+        const built = renderVolumeGraph(container, results, this.#planParams);
+        if (!built || !built.x || !built.x.length) return;
+
+        const graph = { type: 'line', x: built.x, series: built.series };
+        const s0 = (graph.series[0] && graph.series[0].data) || [0];
+        const profitSeries = graph.series.find((s) => s.name === '利润') || { data: [0] };
+        const pd = profitSeries.data;
+        const graphFingerprint = 'line:' + graph.x.length + ':' + graph.x[0] + ':' + graph.x[graph.x.length - 1]
+            + ':' + s0[0] + ':' + s0[s0.length - 1] + ':' + pd[0] + ':' + pd[pd.length - 1];
+        graph.scanInputs = {};
+        ['volume-graph-roi', 'volume-graph-salePrice', 'volume-graph-start', 'volume-graph-step', 'volume-graph-end'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) graph.scanInputs[id] = el.value;
+        });
+        try {
+            window.ecomplanDebug?.publish({ graph: graph, graphFingerprint: graphFingerprint });
+        } catch (error) {
+            /* 观测接口异常不影响绘图 */
+        }
+    }
+
     Echarts = {
         ECharts: null,
         // 这个方法是干嘛的，忘记了？

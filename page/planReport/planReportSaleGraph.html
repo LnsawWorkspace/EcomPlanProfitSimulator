@@ -11,87 +11,113 @@
             s.parentNode.insertBefore(hm, s);
         })();
     </script>
+
     <meta charset="UTF-8">
+    <script>
+        // 标签名与页面内容一致，避免 window.name 残留被误复用
+        (function () {
+            var planId = new URLSearchParams(location.search).get('planId');
+            window.name = planId ? 'ecomplan-graph-sale-' + planId : '';
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
     <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
-    <title>全场景单品推演-方案报告</title>
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
-        crossorigin="anonymous">
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-        crossorigin="anonymous">
+    <title>全场景单品推演 - 售价分析图</title>
+
+    <!-- UI 基础层（顶栏 / 按钮 / 输入框） -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css">
+    <link rel="stylesheet" href="../ui/ui.css">
+    <link rel="stylesheet" href="../ui/ui-icons.css">
     <!-- 公共样式 -->
     <link rel="stylesheet" href="../public.css">
-    <!-- 自定义样式 -->
-    <link rel="stylesheet" href="./css/planReportRoiGraph.css">
-
+    <!-- 图页 B1 外壳 -->
+    <link rel="stylesheet" href="./css/graph-b1.css">
 </head>
 
 <body>
-    <!-- 头部 -->
-    <header class="header">
-        <div class="container report-container header-content">
-            <h1 class="header-title">售价分析图</h1>
-            <p class="header-subtitle main-title"></p>
+    <!-- 共享顶栏（与工作台/参数页/报告页同一套） -->
+    <header class="appbar">
+        <a class="appbar-brand" href="../workbench/workbench.html" title="返回工作台">
+            <span class="brand-mark">ec</span>
+            <span class="brand-name">全场景单品推演</span>
+        </a>
+        <nav class="appbar-nav">
+            <a class="appbar-link" href="../workbench/workbench.html">工作台</a>
+            <a class="appbar-link" id="appbar-report-link" href="../workbench/workbench.html">报告</a>
+        </nav>
+        <div class="appbar-spacer"></div>
+        <div class="appbar-actions">
+            <a class="workspace-switcher" href="../workbench/workbench.html" title="回到工作台切换数据空间">
+                <span class="ws-dot"></span>
+                <span id="current-workspace-name">数据空间</span>
+            </a>
+            <a class="ui-btn ui-btn-ghost ui-btn-sm" href="../workbench/workbench.html?help=1">帮助</a>
         </div>
     </header>
 
-    <main class="container report-container py-4">
-        <div class="row mb-4 g-3 align-items-center">
-            <div class="col-md-3">
-                <div class="input-group">
-                    <span class="input-group-text">ROI</span>
-                    <input type="number" class="form-control" id="sale-graph-roi" min="0" step="0.1" value="0"
-                        placeholder="请输入ROI">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="input-group">
-                    <span class="input-group-text">单量</span>
-                    <input type="number" class="form-control" id="sale-graph-orderQuantity" min="0.01" step="0.01"
-                        value="0.1">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="input-group">
-                    <span class="input-group-text">开始</span>
-                    <input type="number" class="form-control" id="sale-graph-start" min="0" step="0.1" value="1"
-                        placeholder="请输入售价">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="input-group">
-                    <span class="input-group-text">步进</span>
-                    <input type="number" class="form-control" id="sale-graph-step" min="0.01" step="0.01" value="0.1">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="input-group">
-                    <span class="input-group-text">结束</span>
-                    <input type="number" class="form-control" id="sale-graph-end" min="0" step="0.1" value="10">
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="input-group">
-                    <button id="sale-graph-generate-btn" class="form-control btn btn-primary">重新生成分析图</button>
-                </div>
-
+    <main class="gb-page">
+        <!-- 页头：面包屑（由 JS 填） + 方案名 + 图名 -->
+        <div class="gb-head">
+            <div class="gb-crumbs main-title"></div>
+            <div class="gb-title-row">
+                <h1 class="gb-plan-name" id="graph-plan-name">售价分析图</h1>
+                <span class="gb-kind">售价分析图</span>
             </div>
         </div>
 
-        <div id="sale-graph-container" style="width: 100%; height: 600px;"></div>
+        <!-- 参数条：固定参数 / 售价扫描区间 -->
+        <section class="gb-filter">
+            <div class="gb-group">
+                <div class="gb-fields">
+                    <label class="gb-field">
+                        <span>ROI</span>
+                        <input type="number" class="ui-input" id="sale-graph-roi" min="0" step="0.1" value="0">
+                    </label>
+                    <label class="gb-field">
+                        <span>单量</span>
+                        <input type="number" class="ui-input" id="sale-graph-orderQuantity" min="0.01" step="0.01" value="0.1">
+                    </label>
+                </div>
+            </div>
+            <div class="gb-divider"></div>
+            <div class="gb-group">
+                <div class="gb-fields">
+                    <label class="gb-field">
+                        <span>售价 开始</span>
+                        <input type="number" class="ui-input" id="sale-graph-start" min="0" step="0.1" value="1">
+                    </label>
+                    <label class="gb-field">
+                        <span>步进</span>
+                        <input type="number" class="ui-input" id="sale-graph-step" min="0.01" step="0.01" value="0.1">
+                    </label>
+                    <label class="gb-field">
+                        <span>售价 结束</span>
+                        <input type="number" class="ui-input" id="sale-graph-end" min="0" step="0.1" value="10">
+                    </label>
+                    <div class="gb-points" id="sale-graph-points"></div>
+                </div>
+            </div>
+            <button id="sale-graph-generate-btn" class="ui-btn ui-btn-primary gb-go" type="button">
+                <svg class="gb-go-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <path d="M13.5 8a5.5 5.5 0 1 1-1.9-4.16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+                    <path d="M13.6 2.4v3.3h-3.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <span class="gb-go-text">重新生成分析图</span>
+            </button>
+        </section>
+
+        <!-- 图表 -->
+        <section class="gb-chart-card">
+            <div id="sale-graph-container-d3"></div>
+            <div class="gb-loading" id="sale-graph-loading" hidden>
+                <span class="gb-spinner"></span>
+                <span class="gb-loading-text">计算中…</span>
+            </div>
+        </section>
     </main>
 
-    <!-- Bootstrp JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-        crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-    <!-- 自身 JS -->
-    <script src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts-stat@1.2.0/dist/ecStat.min.js"
-        integrity="sha256-/xLj3SToEeldrxH0s+kpBkAD5sMwo2A8UtLmUppqV4s=" crossorigin="anonymous"></script>
     <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReportSaleGraph.js"></script>
 </body>

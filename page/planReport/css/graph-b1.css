@@ -210,7 +210,9 @@ html, body { overflow-anchor: none; }
   to { transform: rotate(360deg); }
 }
 #roi-graph-container,
-#roi-graph-container-d3 {
+#roi-graph-container-d3,
+#sale-graph-container-d3,
+#volume-graph-container-d3 {
   width: 100%;
   height: 600px;
 }

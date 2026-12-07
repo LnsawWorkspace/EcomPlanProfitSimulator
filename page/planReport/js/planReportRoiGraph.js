@@ -295,7 +295,7 @@ class PlanReportRoiGraphManager {
     // D3 渲染（report/roiGraphD3.js），并把 series 形状按原契约发布给技能侧
     #renderD3(results) {
         const container = document.getElementById('roi-graph-container-d3');
-        const built = renderRoiGraph(container, results);
+        const built = renderRoiGraph(container, results, this.#planParams);
         if (!built || !built.x || !built.x.length) return;
         const graph = { type: 'line', x: built.x, series: built.series };
         const s0 = (graph.series[0] && graph.series[0].data) || [0];
