@@ -116,6 +116,10 @@ html, body { overflow-anchor: none; }
   box-shadow: 0 0 0 3px rgba(47, 111, 237, .12);
   outline: none;
 }
+.gb-filter--sub {
+  margin-top: -8px;
+  padding: 12px 20px 14px;
+}
 .gb-divider {
   width: 1px;
   height: 38px;
@@ -130,6 +134,14 @@ html, body { overflow-anchor: none; }
   font-variant-numeric: tabular-nums;
 }
 .gb-points.is-over { color: #D5334E; }
+.gb-filter-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .gb-go {
   display: inline-flex;
   align-items: center;
@@ -181,6 +193,29 @@ html, body { overflow-anchor: none; }
 }
 
 /* 统一的计算中遮罩（各图页共用） */
+.gb-chart-tools {
+  display: flex;
+  gap: 4px;
+  padding: 4px 4px 8px;
+}
+.gb-seg {
+  height: 26px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line-soft);
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: var(--ui-ink-2);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .14s ease-out, color .14s ease-out, border-color .14s ease-out;
+}
+.gb-seg:hover { background: var(--ui-fill); }
+.gb-seg.is-on {
+  background: var(--ui-ink);
+  border-color: var(--ui-ink);
+  color: #FFFFFF;
+}
 .gb-loading {
   position: absolute;
   inset: 0;
@@ -197,6 +232,28 @@ html, body { overflow-anchor: none; }
 }
 .gb-loading[hidden] { display: none; }
 .gb-loading-text { font-variant-numeric: tabular-nums; }
+.gb-loading-bar {
+  width: 220px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(29, 29, 31, .16);
+  overflow: hidden;
+}
+.gb-loading-bar > i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ui-ink);
+  transition: width .18s linear;
+}
+.gb-loading.is-rendering .gb-loading-bar > i {
+  animation: gb-loading-pulse .9s ease-in-out infinite;
+}
+@keyframes gb-loading-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
 .gb-spinner {
   width: 22px;
   height: 22px;
@@ -212,7 +269,10 @@ html, body { overflow-anchor: none; }
 #roi-graph-container,
 #roi-graph-container-d3,
 #sale-graph-container-d3,
-#volume-graph-container-d3 {
+#volume-graph-container-d3,
+#roiSale-graph-container-d3,
+#roiVolume-graph-container-d3,
+#saleVolume-graph-container-d3 {
   width: 100%;
   height: 600px;
 }

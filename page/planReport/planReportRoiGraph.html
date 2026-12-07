@@ -108,12 +108,8 @@
             </button>
         </section>
 
-        <!-- 图表：原版 ECharts 与新版 D3 同时显示，方便对照 -->
-        <section class="gb-chart-card" hidden>
-            <div class="gb-chart-cap">ECharts（原版，已隐藏）</div>
-            <div id="roi-graph-container"></div>
-        </section>
-        <section class="gb-chart-card gb-chart-card--compare">
+        <!-- 图表 -->
+        <section class="gb-chart-card">
             <div class="gb-chart-cap">D3（新版）</div>
             <div id="roi-graph-container-d3"></div>
             <div class="gb-loading" id="roi-graph-loading" hidden>
@@ -125,7 +121,7 @@
 
 
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-    <!-- 自身 JS（ECharts / ecStat 已不再加载：图表改由 D3 渲染，旧实现代码仍保留在 planReportRoiGraph.js） -->
+    <!-- 自身 JS -->
     <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReportRoiGraph.js"></script>
 </body>

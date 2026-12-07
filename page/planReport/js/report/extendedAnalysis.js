@@ -1,0 +1,25 @@
+/**
+ * 报表扩展指标：利润增长金额 / 利润增长率
+ *
+ * 口径与原 ExtendedAnalysis 一致：
+ *   利润增长金额 = 本期利润 − 上期利润
+ *   利润增长率   = |本期利润 − 上期利润| ÷ 上期利润|（首点记 0）
+ */
+import Money from '../../../../infrastructure/Money.js';
+import Percentage from '../../../../infrastructure/Percentage.js';
+
+export function fillProfitGrowth(data) {
+    if (!Array.isArray(data) || !data.length) return;
+    for (let i = 0; i < data.length; i++) {
+        if (i === 0) {
+            data[i].modelReportExt.利润增长金额 = new Money(0, 4);
+            data[i].modelReportExt.利润增长率 = new Percentage(0, 8);
+            continue;
+        }
+        const current = data[i].modelReportExt.利润;
+        const previous = data[i - 1].modelReportExt.利润;
+        const diff = current.minus(previous);
+        data[i].modelReportExt.利润增长金额 = new Money(diff, 4);
+        data[i].modelReportExt.利润增长率 = new Percentage(Math.abs(diff.dividedBy(previous).toString()), 8);
+    }
+}

@@ -23,7 +23,10 @@ import { SimulationCore } from "../../../service/SimulationCore.js";
 import Percentage from '../../../infrastructure/Percentage.js';
 import Money from '../../../infrastructure/Money.js';
 import { renderSaleGraph } from './report/saleGraphD3.js';
+import { syncShell, createBusy, syncPointHint, bindInputHints, nextPaint } from './report/graphShell.js';
+import { fillProfitGrowth } from './report/extendedAnalysis.js';
 class PlanReportSaleGraphManager {
+    #busy = null;
     #showToast = {};
     #elements = {};
 
@@ -219,7 +222,6 @@ class PlanReportSaleGraphManager {
     }
 
     #showReport() {
-        // this.Echarts.Loading();   // ECharts 加载态已停用（保留代码）
         if (this.#planParams.modelPlanParamsAdvertising) {
             this.#planParams.modelPlanParamsAdvertising.roi = new Decimal(document.getElementById('sale-graph-roi').value);
         }
@@ -265,67 +267,50 @@ class PlanReportSaleGraphManager {
             this.#showToast.error('分析图计算失败，请重试');
         };
         worker.postMessage({ saleStart: saleStart.toString(), saleEnd: saleEnd.toString(), saleStep: saleStep.toString(), planParams: this.#planParams.toSerializable() });
-        worker.onmessage = (e) => {
+        worker.onmessage = async (e) => {
             // 计算完成
             worker.terminate();
-            this.#setBusy(false);
             const results = [];
             for (const resultData of e.data) {
                 const planReport = Entity_PlanReport.parse(resultData);
                 results.push(planReport);
             }
-            this.Echarts.ExtendedAnalysis.intervalOrderProfitDemandDecrease(results);
-            // this.Echarts.init(results);   // ECharts 渲染已停用（代码保留）
+            fillProfitGrowth(results);
+            this.#busyControl().render();
+            await nextPaint();
             this.#renderD3(results);
+            this.#setBusy(false);
         };
     }
-    // 页面外壳：面包屑 / 方案名 / 标签页标题 / 顶栏链接（6 个图页共用同一套）
+    // 页面外壳（公共实现见 report/graphShell.js）
     #syncShell() {
-        if (!this.#planMeta || !this.#workspace || !this.#planGroup) return;
-        const crumbs = document.querySelector('.main-title');
-        if (crumbs) {
-            crumbs.textContent = `${this.#workspace.name} / ${this.#planGroup.name} / ${this.#planMeta.name}`;
-        }
-        const nameEl = document.getElementById('graph-plan-name');
-        if (nameEl) nameEl.textContent = this.#planMeta.name;
-        document.title = `${this.#planMeta.name} - 售价分析图`;
-        const reportLink = document.getElementById('appbar-report-link');
-        if (reportLink) {
-            reportLink.setAttribute('href', `/page/planReport/planReport.html?workspaceId=${this.#workspace.id}&groupId=${this.#planGroup.id}&planId=${this.#planMeta.id}`);
-        }
-        const wsName = document.getElementById('current-workspace-name');
-        if (wsName) wsName.textContent = this.#workspace.name;
+        syncShell({
+            workspace: this.#workspace,
+            planGroup: this.#planGroup,
+            planMeta: this.#planMeta,
+            kindLabel: '售价分析图',
+        });
     }
 
-    // 生成按钮与图表遮罩的忙碌态
+    #busyControl() {
+        if (!this.#busy) {
+            this.#busy = createBusy({ loadingId: 'sale-graph-loading', buttonId: 'sale-graph-generate-btn' });
+        }
+        return this.#busy;
+    }
+
     #setBusy(busy) {
-        const loading = document.getElementById('sale-graph-loading');
-        if (loading) loading.hidden = !busy;
-
-        const btn = document.getElementById('sale-graph-generate-btn');
-        if (!btn) return;
-        btn.classList.toggle('is-busy', busy);
-        const text = btn.querySelector('.gb-go-text');
-        if (text) text.textContent = busy ? '计算中…' : '重新生成分析图';
+        this.#busyControl().set(busy);
     }
 
-    // 参数条上的点位数量提示：按 结束 − 开始 ÷ 步进 估算，超过 1000 标红
     #syncPointHint() {
-        const hint = document.getElementById('sale-graph-points');
-        if (!hint) return;
-        const start = parseFloat(document.getElementById('sale-graph-start').value);
-        const end = parseFloat(document.getElementById('sale-graph-end').value);
-        const step = parseFloat(document.getElementById('sale-graph-step').value);
-        if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(step) || step <= 0 || end <= start) {
-            hint.textContent = '—';
-            hint.classList.remove('is-over');
-            return;
-        }
-        const count = Math.floor((end - start) / step + 1e-9) + 1;
-        hint.textContent = '共 ' + count + ' 个点' + (count > 1000 ? '（超上限 1000）' : '');
-        hint.classList.toggle('is-over', count > 1000);
+        syncPointHint({
+            hintId: 'sale-graph-points',
+            axes: [['sale-graph-start', 'sale-graph-step', 'sale-graph-end']],
+            limit: 1000,
+            unit: '个点',
+        });
     }
-
     // D3 渲染 + 发布 __ecomplan.graph（形状与 ECharts 版一致）
     #renderD3(results) {
         const container = document.getElementById('sale-graph-container-d3');
@@ -351,369 +336,6 @@ class PlanReportSaleGraphManager {
         }
     }
 
-    Echarts = {
-        ExtendedAnalysis: {
-            intervalOrderProfitDemandDecrease: function (data) {
-                // 先创建一个EchartsExt对象，用于存放扩展分析的结果
-                data.EchartsExt = {};
-                // 初始化利润增长率区间的下标，-1表示还没有找到这个区间的下标
-                data.EchartsExt.intervalOrderProfitDemandDecrease = {
-                    利润增长率0: -1,
-                    利润增长率2: -1,
-                    利润增长率4: -1,
-                    利润增长率6: -1,
-                    利润增长率8: -1,
-                    利润增长率10: -1,
-                };
-                for (let i = 0; i < data.length; i++) {
-                    if (i === 0) {
-                        data[i].modelReportExt.利润增长金额 = new Money(0, 4);
-                        data[i].modelReportExt.利润增长率 = new Percentage(0, 8);
-                    } else {
-                        data[i].modelReportExt.利润增长金额 = data[i].modelReportExt.利润.minus(data[i - 1].modelReportExt.利润);
-                        data[i].modelReportExt.利润增长率 = new Percentage(Math.abs(data[i].modelReportExt.利润.minus(data[i - 1].modelReportExt.利润).dividedBy(data[i - 1].modelReportExt.利润).toString(), 8));
-                    }
-                }
-            },
-            /**
-             * 将数组重采样，使得结果看起来像是用 targetStep 步进生成的
-             * @param {Array<number>} arr - 原始数组
-             * @param {number} start - 起始值
-             * @param {number} end - 结束值
-             * @param {number} step - 原始步进 (0.0001 ~ 1)
-             * @param {number} targetStep - 目标步进，默认 0.1
-             * @returns {Array<number>} 重采样后的数组
-             */
-            resampleToStep: function (arr, step, targetStep = 0.1) {
-                if (!Array.isArray(arr) || arr.length === 0) {
-                    return [];
-                }
-
-                const n = arr.length;
-                if (n === 1) {
-                    return [arr[0]];
-                }
-
-                // 假设开始0，结束9.9，步进0.1，理论上是100个点，也就是100个下标。
-                // 假设实际步进是0.03，那么理论上一共是300个点，也就是300个下标。
-                // 相当于 300/100=3，也就是每3个点取一个点，取300个点中的第0、3、6、9...这些点，直到300这个点。
-                // 那么，同时也相当于是 0.03/0.01=3，那么相当于我们不需要开始和结束这俩个参数。
-                // 但假如实际步进是0.033，那么0.033/0.01=3.3。
-                // 但是下标都是整数,所以，使用四舍五入取整，也就是 Math.round(3.3)=3，那么相当于每3个点取一个点，取300个点中的第0、3、6、9...这些点，直到300这个点。
-                // 但是如果实际步进是0.037，那么0.037/0.01=3.7，那么 Math.round(3.7)=4，那么相当于每4个点取一个点，取300个点中的第0、4、8、12...这些点，直到300这个点。
-                // 这样就能保证不管实际步进是多少，我们都能大致按照目标步进来取点了。
-                // 最后一个点，一定是结束点，也就是下标为n-1的点，无论步进如何，都要取这个点。
-                const stepRatio = Math.round(targetStep / step);
-                console.log(`resampleToStep: step=${step}, targetStep=${targetStep}, stepRatio=${stepRatio}, originalLength=${n}`);
-                if (stepRatio <= 1) {
-                    // 如果步进已经小于等于目标步进了，就不需要重采样了，直接返回原数组，并且把每个点都加上它的下标，变成二维数组，这样在visualMap中就能用到这些下标来设置颜色了。
-                    const resampled = [];
-                    for (let i = 0; i < n; i++) {
-                        resampled.push([arr[i], i]);
-                    }
-                    return resampled;
-                }
-
-                // resampled是二维数组，除了要记录取的点的值，还要记录取的点的下标，这样才能在visualMap中用到这些下标来设置颜色。
-                const resampled = [];
-                for (let i = 0; i < n; i += stepRatio) {
-                    resampled.push([arr[i], i]);
-                }
-                if (resampled[resampled.length - 1][0] !== arr[n - 1]) {
-                    resampled.push([arr[n - 1], n - 1]);
-                }
-                return resampled;
-            }
-        },
-        ECharts: null,
-        // 这个方法是干嘛的，忘记了？
-        // 计算R平方，oldY是真实值，newY是预测值
-        computeRSquaredFromY(oldY, newY) {
-            if (!Array.isArray(oldY) || !Array.isArray(newY) ||
-                oldY.length !== newY.length || oldY.length === 0) {
-                throw new Error('oldY 和 newY 必须是等长非空数组');
-            }
-            const n = oldY.length;
-            const meanY = oldY.reduce((sum, y) => sum + y, 0) / n;
-            const ssTot = oldY.reduce((sum, y) => sum + Math.pow(y - meanY, 2), 0);
-            const ssRes = oldY.reduce((sum, y, i) => sum + Math.pow(y - newY[i], 2), 0);
-            return 1 - ssRes / ssTot;
-
-            // const rSquared = this.computeRSquaredFromY(
-            //     data.map(item => item.modelReportExt.利润.toNumber()),
-            //     lh.points.map(point => point[1])
-            // );
-
-            // const lh = ecStat.regression('polynomial', data.map(item => [
-            //     item.planParams.modelPlanParamsAdvertising.roi.toNumber(),
-            //     item.modelReportExt.利润.toNumber()
-            // ]));
-        },
-        legend: {
-            type: "plain",
-            width: "100%",
-            top: "0%",
-            data: [
-                '利润',
-                '利润率',
-                '成本利润率',
-                '推广回报率',
-                '利润增长金额',
-                '利润增长率',
-            ],
-            selected: {
-                '利润': true,
-                '利润率': false,
-                '成本利润率': false,
-                '推广回报率': false,
-                '利润增长金额': false,
-                '利润增长率': true,
-            }
-        },
-        legendAdd: function (data) {
-            // 如果广告名称不在 legend.data 中，则添加
-            const adName = "广告：" + data[0].modelReportAdvertising.广告名称;
-            if (!this.legend.data.includes(adName)) {
-                this.legend.data.push(adName);
-                this.legend.selected[adName] = false; // 默认不选中
-            }
-        },
-        series: function (data) {
-            const s = [
-                {
-                    name: '利润',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.利润.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            const v = new Money(value, 4);
-                            v.options.suffix = ' 元';
-                            return v.toLocaleFixed(2) + v.options.suffix;
-                        },
-                    },
-                },
-                {
-                    name: "广告：" + data[0].modelReportAdvertising.广告名称,
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportAdvertising.广告费用_有效成本.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            const v = new Money(value, 4);
-                            v.options.suffix = ' 元';
-                            return v.toLocaleFixed(2) + v.options.suffix;
-                        },
-                    },
-                },
-                {
-                    name: '利润率',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.利润率.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            return new Percentage(value).toPercentString(2);
-                        },
-                    },
-                    yAxisIndex: 1, // 使用右侧的Y轴
-                },
-                {
-                    name: '成本利润率',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.资本回报率.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            return new Percentage(value).toPercentString(2);
-                        },
-                    },
-                    yAxisIndex: 1, // 使用右侧的Y轴
-                },
-                {
-                    name: '推广回报率',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.推广回报率.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            return new Percentage(value).toPercentString(2);
-                        },
-                    },
-                    yAxisIndex: 1, // 使用右侧的Y轴
-                },
-                {
-                    name: '利润增长率',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.利润增长率.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            return new Percentage(value).toPercentString(2);
-                        },
-                    },
-                    yAxisIndex: 1, // 使用右侧的Y轴
-                },
-                {
-                    name: '利润增长金额',
-                    type: 'line',
-                    smooth: true,
-                    data: data.map(item => item.modelReportExt.利润增长金额.toNumber()),
-                    tooltip: { // 单独配置该系列的tooltip
-                        valueFormatter: function (value) {
-                            const v = new Money(value, 4);
-                            v.options.suffix = ' 元';
-                            return v.toLocaleFixed(2) + v.options.suffix;
-                        },
-                    },
-                    yAxisIndex: 1, // 使用右侧的Y轴
-                },
-                // {
-                //     name: '运费',
-                //     type: 'line',
-                //     smooth: true,
-                //     data: data.map(item => {
-                //         const shippingExpense = item.modelreportEnpensePerOrder.明细.find(expense =>
-                //             expense.费用名称 === "运费"
-                //         );
-                //         return shippingExpense ? shippingExpense.费用成本_有效成本.toNumber() : 0;
-                //     }),
-                //     tooltip: { // 单独配置该系列的tooltip
-                //         valueFormatter: function (value) {
-                //             const v = new Money(value, 4);
-                //             v.options.suffix = ' 元';
-                //             return v.toLocaleFixed(2) + v.options.suffix;
-                //         },
-                //     },
-                // },
-            ];
-            return s;
-        },
-        init: function (data) {
-            // 基于准备好的dom，初始化echarts实例
-            const that = this;
-            echarts.registerTransform(ecStat.transform.histogram);
-            if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('sale-graph-container'));
-            }
-
-            this.legendAdd(data);
-            // 指定图表的配置项和数据
-            let option = {
-                title: {
-                },
-                tooltip: {
-                    trigger: 'axis',  // 关键！显示同一X轴的所有Y值
-                    axisPointer: {
-                        type: 'line'  // 显示垂直参考线
-                    }
-                },
-                toolbox: {
-                    show: true,
-                    feature: {
-                        magicType: {
-                            title: {
-                                line: '折线图',
-                                bar: '柱状图'
-                            },
-                            type: ['line', 'bar']
-                        },
-                    },
-                    top: '0%',
-                },
-                grid: {
-                    top: '10%',
-                    left: '2%',
-                    right: '2%',
-                },
-                legend: this.legend,
-                dataZoom: [
-                    {
-                        id: 'dataZoomX',
-                        type: 'slider',
-                        xAxisIndex: [0],
-                        filterMode: 'filter',
-                        start: 0,
-                        end: 100,
-                    },
-                ],
-                xAxis: {
-                    type: 'category',
-                    data: data.map(item => item.planParams.modelPlanParamsSale.salePrice.toFixed(4)),
-                },
-                yAxis: [
-                    {
-                        type: 'value',
-                        scale: true,
-                        position: 'left',
-                    }, {
-                        type: 'value',
-                        scale: true,
-                        position: 'right',
-                    }
-                ],
-                series: this.series(data),
-            };
-
-            this.ECharts.on('legendselectchanged', function (params) {
-                that.legend.selected = params.selected;
-            });
-            // 使用刚指定的配置项和数据显示图表。
-            this.ECharts.clear();
-            this.ECharts.setOption(option);
-        },
-        Loading: function () {
-            if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('sale-graph-container'));
-            }
-            // 指定图表的配置项和数据
-            let option = {
-                graphic: {
-                    id: 'loading-rect',
-                    elements: [
-                        {
-                            type: 'group',
-                            left: 'center',
-                            top: 'center',
-                            children: new Array(7).fill(0).map((val, i) => ({
-                                type: 'rect',
-                                x: i * 20,
-                                shape: {
-                                    x: 0,
-                                    y: -40,
-                                    width: 10,
-                                    height: 80
-                                },
-                                style: {
-                                    fill: '#5470c6'
-                                },
-                                keyframeAnimation: {
-                                    duration: 1000,
-                                    delay: i * 200,
-                                    loop: true,
-                                    keyframes: [
-                                        {
-                                            percent: 0.5,
-                                            scaleY: 0.3,
-                                            easing: 'cubicIn'
-                                        },
-                                        {
-                                            percent: 1,
-                                            scaleY: 1,
-                                            easing: 'cubicOut'
-                                        }
-                                    ]
-                                }
-                            }))
-                        }
-                    ]
-                }
-            };
-            // 使用刚指定的配置项和数据显示图表。
-            this.ECharts.clear();
-            this.ECharts.setOption(option);
-        },
-    }
 }
 // 页面加载完成后初始化
 window.addEventListener('DOMContentLoaded', async () => {

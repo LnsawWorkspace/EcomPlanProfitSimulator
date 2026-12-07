@@ -15,21 +15,33 @@ self.onmessage = function (e) {
         volumeStep = new Decimal(1);
     }
     // volumeEnd,必须大于volumeStart，
-    const volumeEnd = new Decimal(e.data.volumeEnd);
-    if (volumeEnd.lte(volumeStart)) {
+    let volumeEnd = new Decimal(e.data.volumeEnd);
+    if (volumeEnd.lt(volumeStart)) {
         volumeEnd = volumeStart.plus(volumeStep);
     }
     const results = [];
     const sc = new SimulationCore();
+    const roiStartDec = new Decimal(e.data.roiStart);
+    const roiEndDec = new Decimal(e.data.roiEnd);
+    const roiStepDec = new Decimal(e.data.roiStep);
+    const volumeCount = volumeEnd.minus(volumeStart).dividedBy(volumeStep).floor().plus(1).toNumber();
+    const roiCount = roiEndDec.minus(roiStartDec).dividedBy(roiStepDec).floor().plus(1).toNumber();
+    const total = Math.max(1, volumeCount * roiCount);
+    const reportEvery = Math.max(1, Math.floor(total / 50));
+    let done = 0;
     console.log('%c  + start Simulation:', "color: green", performance.now());
     for (let volumePoints = volumeStart; volumePoints.lte(volumeEnd); volumePoints = volumePoints.plus(volumeStep)) {
         if (volumePoints.lte(0)) { continue; } // Volume 必须大于0
-        for (let roiPoints = new Decimal(e.data.roiStart); roiPoints.lte(new Decimal(e.data.roiEnd)); roiPoints = roiPoints.plus(new Decimal(e.data.roiStep))) {
+        for (let roiPoints = roiStartDec; roiPoints.lte(roiEndDec); roiPoints = roiPoints.plus(roiStepDec)) {
             if (roiPoints.lte(0)) { continue; } // ROI 必须大于0
             planParams.modelPlanParamsSale.payOrderQuantity = volumePoints;
             planParams.modelPlanParamsAdvertising.roi = roiPoints;
             const result = sc.runSimulation(planParams);
             results.push(result.toSerializable());
+            done += 1;
+            if (done % reportEvery === 0) {
+                self.postMessage({ type: 'progress', ratio: done / total });
+            }
         }
     }
     console.log('%c  + end Simulation:', "color: green", performance.now());

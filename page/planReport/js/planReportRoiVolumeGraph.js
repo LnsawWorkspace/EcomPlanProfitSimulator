@@ -22,8 +22,15 @@ import { SimulationCore } from "../../../service/SimulationCore.js";
 
 import Percentage from '../../../infrastructure/Percentage.js';
 import Money from '../../../infrastructure/Money.js';
+import { renderHeatmap, buildHeatmapGraph } from './report/heatmapD3.js';
+import { syncShell, createBusy, syncPointHint, bindModeSegments, bindInputHints, resolveTargetRange, nextPaint } from './report/graphShell.js';
+import { buildSlices, workerPoolSize, runWorkerPool } from './report/workerPool.js';
 import Integer from '../../../infrastructure/Integer.js';
 class PlanReportSaleGraphManager {
+    #lastResults = null;
+    #profitFilter = null;
+    #renderMode = 'contour';
+    #busy = null;
     #showToast = {};
     #elements = {};
 
@@ -45,7 +52,6 @@ class PlanReportSaleGraphManager {
         this.#initializeElements();
         this.#initializeEventListeners();
         await this.#initPlanReport();
-        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el))
         Decimal.set({ precision: 40 });
     }
     /**
@@ -89,12 +95,27 @@ class PlanReportSaleGraphManager {
             // 没用showReport 而是用的 initPlanReport 是为了避免方案参数发生变化，因此需要重新获取方案参数
             // 不过这里需要用到url，如果url被编辑，会导致无法获取方案参数
             ["roiVolume-graph-generate-btn", () => { this.#refreshReport(); }],
-            ["roiVolume-graph-show-selected-btn", () => { this.Echarts.setOptions(); }]
         ]);
 
         for (const [elementKey, handler] of clickListeners) {
             this.#elements[elementKey]?.addEventListener('click', handler);
         }
+
+        document.getElementById('roiVolume-graph-target-btn')?.addEventListener('click', () => this.#applyTargetRange());
+        document.getElementById('roiVolume-graph-show-selected-btn')?.addEventListener('click', () => this.#applyProfitFilter());
+        document.getElementById('roiVolume-graph-clear-filter-btn')?.addEventListener('click', () => this.#clearProfitFilter());
+        bindModeSegments({
+            containerId: 'roiVolume-graph-modes',
+            current: this.#renderMode,
+            onSelect: (mode) => {
+                this.#renderMode = mode;
+                if (this.#lastResults) this.#renderD3(this.#lastResults);
+            },
+        });
+        bindInputHints(
+            ['roi-graph-start', 'roi-graph-step', 'roi-graph-end', 'volume-graph-start', 'volume-graph-step', 'volume-graph-end'],
+            () => this.#syncPointHint(),
+        );
     }
     /**
      * 初始化方案报告
@@ -127,12 +148,7 @@ class PlanReportSaleGraphManager {
                     this.#planParams = await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id);
                     if (this.#planParams) {
                         // 修改 .main-title 下的H1的内容
-                        if (this.#planMeta && this.#planMeta.name) {
-                            const titleElement = document.querySelector('.main-title');
-                            if (titleElement) {
-                                titleElement.textContent = `${this.#workspace.name} -> ${this.#planGroup.name} -> ${this.#planMeta.name}`;
-                            }
-                        }
+                        this.#syncShell();
                         // 设置页面售价
                         document.getElementById('sale-graph').value = this.#planParams.modelPlanParamsSale.salePrice.toString();
 
@@ -147,6 +163,7 @@ class PlanReportSaleGraphManager {
                         document.getElementById('volume-graph-step').value = 100;
 
                         this.#simulationCore = new SimulationCore();
+                        this.#syncPointHint();
                         this.#showReport();
                     } else {
                         this.#hidePage();
@@ -198,7 +215,6 @@ class PlanReportSaleGraphManager {
     }
 
     #showReport() {
-        this.Echarts.Loading();
         // 直接修改售价
         this.#planParams.modelPlanParamsSale.salePrice = new Decimal(document.getElementById('sale-graph').value);
 
@@ -247,188 +263,184 @@ class PlanReportSaleGraphManager {
         RoiEnd = RoiEnd.toDecimalPlaces(4, Decimal.ROUND_UP);
         document.getElementById('roi-graph-end').value = RoiEnd.toString();
 
-        const worker = new Worker('js/planReportRoiVolumeGraphWork.js', { type: 'module' });
-        worker.postMessage({
-            volumeStart: volumeStart.toString(),
-            volumeEnd: volumeEnd.toString(),
-            volumeStep: volumeStep.toString(),
-            roiStart: RoiStart.toString(),
-            roiEnd: RoiEnd.toString(),
-            roiStep: RoiStep.toString(),
-            planParams: this.#planParams.toSerializable()
-        });
-        worker.onmessage = (e) => {
-            // 计算完成
-            worker.terminate();
-            const results = [];
-            for (const resultData of e.data) {
-                const planReport = Entity_PlanReport.parse(resultData);
-                results.push(planReport);
-            }
-            console.log('计算完成，结果：', results);
-
-            // 得重新组装结果，将结果中的 planReport 转换为图表需要的数据格式，图表需要的数据格式是一个二维数组，每个元素包含 销售价格、销量和利润,
-            const chartData = results.map(planReport => ([
-                planReport.planParams.modelPlanParamsAdvertising.roi.toString(),
-                planReport.planParams.modelPlanParamsSale.payOrderQuantity.toString(),
-                Math.round(planReport.modelReportExt.利润.toNumber()),
-            ]));
-            console.log('图表数据：', chartData);
-
-            this.Echarts.init(chartData);
-        };
-    }
-    Echarts = {
-        ECharts: null,
-        init: function (data) {
-            // 基于准备好的dom，初始化echarts实例
-            const that = this;
-            // 这行代码忘记是干嘛的了，但是不报错。很神奇，先留着，不要乱动。
-            echarts.registerTransform(ecStat.transform.histogram);
-            if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('roiVolume-graph-container'));
-            }
-            // 指定图表的配置项和数据
-            let option = {
-                tooltip: {
-                    position: 'top',
-                    formatter: function (params) {
-                        return `单量：${params.value[1]} - roi：${params.value[0]} : 利润：${params.value[2]}`;
-                    }
-                },
-                xAxis: {
-                    type: 'category',
-                    data: [...new Set(data.map(item => item[0]))],
-                    splitArea: { show: true }
-                },
-                yAxis: {
-                    type: 'category',
-                    data: [...new Set(data.map(item => item[1]))],
-                    splitArea: { show: true }
-                },
-                series: [
-                    {
-                        name: '利润',
-                        type: 'heatmap',
-                        data: data,
-                        emphasis: {
-                            itemStyle: {
-                                shadowBlur: 10,
-                                shadowColor: 'rgba(0, 0, 0, 0.5)'
-                            }
-                        }
-                    }
-                ],
-                visualMap: {
-                    min: Math.min(...data.map(item => item[2])),
-                    max: Math.max(...data.map(item => item[2])),
-                    // min:1000,
-                    // max:2000,
-                    calculable: true,
-                    realtime: false,
-                    precision: 0,
-                    handlerSize: 10,
-                    inRange: {
-                        color: [
-                            "#1a237e", // 深蓝
-                            "#283593",
-                            "#3f51b5",
-                            "#5c6bc0",
-                            "#7e57c2", // 蓝紫过渡
-                            "#8e24aa",
-                            "#ab47bc",
-                            "#d81b60", // 紫红过渡
-                            "#e53935",
-                            "#ef5350",
-                            "#f44336",
-                            "#ff7043", // 橙红
-                            "#ff8a65",
-                            "#ffab40",
-                            "#ffa000",
-                            "#ff8f00", // 深橙
-                            "#e65100", // 橙红深色
-                            "#d84315",
-                            "#bf360c",
-                            "#b71c1c", // 深红
-                            "#871400",
-                            "#5d0000"  // 暗红（最深）
-                        ]
-                    },
-                    outOfRange: {
-                        color: ['#01010101']
-                    },
-                },
-            };
-
-            this.ECharts.on('legendselectchanged', function (params) {
-                that.legend.selected = params.selected;
-            });
-            // 使用刚指定的配置项和数据显示图表。
-            this.ECharts.clear();
-            this.ECharts.setOption(option);
-        },
-        Loading: function () {
-            if (this.ECharts === null) {
-                this.ECharts = echarts.init(document.getElementById('roiVolume-graph-container'));
-            }
-            // 指定图表的配置项和数据
-            let option = {
-                graphic: {
-                    id: 'loading-rect',
-                    elements: [
-                        {
-                            type: 'group',
-                            left: 'center',
-                            top: 'center',
-                            children: new Array(7).fill(0).map((val, i) => ({
-                                type: 'rect',
-                                x: i * 20,
-                                shape: {
-                                    x: 0,
-                                    y: -40,
-                                    width: 10,
-                                    height: 80
-                                },
-                                style: {
-                                    fill: '#5470c6'
-                                },
-                                keyframeAnimation: {
-                                    duration: 1000,
-                                    delay: i * 200,
-                                    loop: true,
-                                    keyframes: [
-                                        {
-                                            percent: 0.5,
-                                            scaleY: 0.3,
-                                            easing: 'cubicIn'
-                                        },
-                                        {
-                                            percent: 1,
-                                            scaleY: 1,
-                                            easing: 'cubicOut'
-                                        }
-                                    ]
-                                }
-                            }))
-                        }
-                    ]
-                }
-            };
-            // 使用刚指定的配置项和数据显示图表。
-            this.ECharts.clear();
-            this.ECharts.setOption(option);
-        },
-        setOptions: function () {
-            if (this.ECharts) {
-                this.ECharts.setOption({
-                    visualMap: {
-                        range: [parseFloat(document.getElementById('min-profit').value), parseFloat(document.getElementById('max-profit').value)],
-                    }
-                });
-            }
+        const xCount = Math.floor(RoiEnd.minus(RoiStart).toNumber() / RoiStep.toNumber() + 1e-9) + 1;
+        const yCount = Math.floor(volumeEnd.minus(volumeStart).toNumber() / volumeStep.toNumber() + 1e-9) + 1;
+        if (xCount * yCount > 10000) {
+            this.#showToast.error('格子数量 ' + xCount + ' × ' + yCount + ' = ' + (xCount * yCount) + ' 超过上限 10000，请加大步进或缩小范围');
+            return;
         }
-
+        this.#setBusy(true);
+        const volumeStartCount = Math.floor(volumeEnd.minus(volumeStart).toNumber() / volumeStep.toNumber() + 1e-9) + 1;
+        const slices = buildSlices(volumeStart, volumeStep, volumeStartCount, workerPoolSize());
+        const planParamsDto = this.#planParams.toSerializable();
+        runWorkerPool({
+            workerUrl: 'js/planReportRoiVolumeGraphWork.js',
+            slices,
+            buildMessage: (slice) => ({
+                volumeStart: slice.start,
+                volumeEnd: slice.end,
+                volumeStep: volumeStep.toString(),
+                roiStart: RoiStart.toString(),
+                roiEnd: RoiEnd.toString(),
+                roiStep: RoiStep.toString(),
+                planParams: planParamsDto,
+            }),
+            onProgress: (ratio) => this.#setProgress(ratio),
+        }).then(async (rows) => {
+            const results = rows.map((resultData) => Entity_PlanReport.parse(resultData));
+            this.#busyControl().render();
+            await nextPaint();
+            this.#renderD3(results);
+            this.#setBusy(false);
+        }).catch((error) => {
+            console.error('分析图计算失败：', error);
+            this.#setBusy(false);
+            this.#showToast.error('分析图计算失败，请重试');
+        });
     }
+    // 页面外壳（公共实现见 report/graphShell.js）
+    #syncShell() {
+        syncShell({
+            workspace: this.#workspace,
+            planGroup: this.#planGroup,
+            planMeta: this.#planMeta,
+            kindLabel: 'ROI × 单量 分析图',
+        });
+    }
+
+    #busyControl() {
+        if (!this.#busy) {
+            this.#busy = createBusy({ loadingId: 'roiVolume-graph-loading', buttonId: 'roiVolume-graph-generate-btn' });
+        }
+        return this.#busy;
+    }
+
+    #setBusy(busy) {
+        this.#busyControl().set(busy);
+    }
+
+    #setProgress(ratio) {
+        this.#busyControl().progress(ratio);
+    }
+
+    #syncPointHint() {
+        syncPointHint({
+            hintId: 'roiVolume-graph-points',
+            axes: [
+                ['roi-graph-start', 'roi-graph-step', 'roi-graph-end'],
+                ['volume-graph-start', 'volume-graph-step', 'volume-graph-end'],
+            ],
+            limit: 10000,
+            unit: '格',
+        });
+    }
+    // 按利润区间筛选：区间外变灰，不重新计算只重绘
+    #applyProfitFilter() {
+        const minEl = document.getElementById('min-profit');
+        const maxEl = document.getElementById('max-profit');
+        const min = parseFloat(minEl ? minEl.value : '');
+        const max = parseFloat(maxEl ? maxEl.value : '');
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) {
+            this.#showToast.error('请输入有效的最小利润 / 最大利润区间');
+            return;
+        }
+        this.#profitFilter = { min, max };
+        if (this.#lastResults) this.#renderD3(this.#lastResults);
+        this.#showToast.success('已只显示利润 ' + min + ' ~ ' + max + ' 的格子');
+    }
+
+    // 按「目标利润 ± 容差」框选：直接算出区间并应用
+    #applyTargetRange() {
+        const range = resolveTargetRange('roiVolume-graph-target', 'roiVolume-graph-tolerance');
+        if (!range) {
+            this.#showToast.error('请填写目标利润，且点选容差要大于 0');
+            return;
+        }
+        document.getElementById('min-profit').value = Math.round(range.min);
+        document.getElementById('max-profit').value = Math.round(range.max);
+        this.#profitFilter = range;
+        if (this.#lastResults) this.#renderD3(this.#lastResults);
+    }
+
+    // 清空利润区间筛选：恢复全部格子显示
+    #clearProfitFilter() {
+        this.#profitFilter = null;
+        const minEl = document.getElementById('min-profit');
+        const maxEl = document.getElementById('max-profit');
+        if (minEl) minEl.value = '';
+        if (maxEl) maxEl.value = '';
+        if (this.#lastResults) this.#renderD3(this.#lastResults);
+        this.#showToast.info('已清空利润区间，恢复全部显示');
+    }
+
+    // 点选某个格子：把它 ± 容差范围内的格子一起筛出来
+    #pickSimilar(profit) {
+        const tolEl = document.getElementById('roiVolume-graph-tolerance');
+        const tol = parseFloat(tolEl ? tolEl.value : '');
+        if (!Number.isFinite(tol) || tol <= 0) {
+            this.#showToast.error('请先填写点选容差（例如 1000）');
+            return;
+        }
+        const min = profit - tol;
+        const max = profit + tol;
+        document.getElementById('min-profit').value = Math.round(min);
+        document.getElementById('max-profit').value = Math.round(max);
+        this.#profitFilter = { min, max };
+        if (this.#lastResults) this.#renderD3(this.#lastResults);
+    }
+
+    // D3 热力图渲染 + 发布 __ecomplan.graph（type: heatmap）
+    #renderD3(results) {
+        const container = document.getElementById('roiVolume-graph-container-d3');
+        if (!container) return;
+
+        const xOf = (item) => item.planParams.modelPlanParamsAdvertising.roi.toNumber();
+        const yOf = (item) => item.planParams.modelPlanParamsSale.payOrderQuantity.toNumber();
+        const xs = [...new Set(results.map(xOf))].sort((a, b) => a - b);
+        const ys = [...new Set(results.map(yOf))].sort((a, b) => a - b);
+        const cells = results.map((item) => ({
+            x: xOf(item),
+            y: yOf(item),
+            profit: item.modelReportExt.利润.toNumber(),
+            profitRate: item.modelReportExt.利润率?.toNumber?.(),
+            costProfitRate: item.modelReportExt.资本回报率?.toNumber?.(),
+        }));
+
+        const roiNow = this.#planParams?.modelPlanParamsAdvertising?.roi?.toNumber?.();
+        const qtyNow = this.#planParams?.modelPlanParamsSale?.payOrderQuantity?.toNumber?.();
+        const currentMark = (Number.isFinite(roiNow) && Number.isFinite(qtyNow))
+            ? { x: roiNow, y: qtyNow, label: '当前方案' }
+            : null;
+
+        this.#lastResults = results;
+        renderHeatmap(container, {
+            xLabel: 'ROI',
+            yLabel: '单量',
+            xs, ys, cells, currentMark,
+            xDecimals: 1,
+            yDecimals: 0,
+            filter: this.#profitFilter,
+            mode: this.#renderMode,
+            onPick: (profit) => this.#pickSimilar(profit),
+        });
+
+        const graph = buildHeatmapGraph(results, { xOf, yOf });
+        graph.scanInputs = {};
+        ['sale-graph', 'roi-graph-start', 'roi-graph-step', 'roi-graph-end', 'volume-graph-start', 'volume-graph-step', 'volume-graph-end'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) graph.scanInputs[id] = el.value;
+        });
+        const fc = graph.cells[0] || [0, 0, 0];
+        const mc = graph.cells[Math.floor(graph.cells.length / 2)] || [0, 0, 0];
+        const lc = graph.cells[graph.cells.length - 1] || [0, 0, 0];
+        const fingerprint = 'heatmap:' + graph.cells.length + ':' + fc[2] + ':' + mc[2] + ':' + lc[2] + ':' + graph.y[0] + ':' + graph.y[graph.y.length - 1];
+        try {
+            window.ecomplanDebug?.publish({ graph: graph, graphFingerprint: fingerprint });
+        } catch (error) {
+            /* 观测接口异常不影响绘图 */
+        }
+    }
+
 }
 // 页面加载完成后初始化
 window.addEventListener('DOMContentLoaded', async () => {
@@ -444,3 +456,4 @@ window.addEventListener('DOMContentLoaded', async () => {
         alert('方案报告页面初始化失败，请刷新页面重试-2');
     }
 });
+
