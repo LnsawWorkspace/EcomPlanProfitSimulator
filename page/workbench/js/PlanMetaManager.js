@@ -8,6 +8,8 @@ import { Repository_PlanMeta } from '../../../repository/Repository_PlanMeta.js'
 import { Repository_PlanParams } from '../../../repository/Repository_PlanParams.js';
 import { SimulationCore } from '../../../service/SimulationCore.js';
 import { buildPlanSummary, normalizePlanSummary } from '../../../infrastructure/utils/PlanSummary.js';
+// 格式化层唯一入口：toFixed / toLocaleString / 千分位只在 Format.js 里出现
+import * as Format from '../../../infrastructure/utils/Format.js';
 
 class PlanMetaManager {
 	// 使用ES2025私有字段
@@ -138,30 +140,12 @@ class PlanMetaManager {
 	}
 
 	// 金额压缩：1 万～1 亿用「万」，1 亿以上用「亿」，尾数最多两位小数
+	// 规则实现集中在 infrastructure/utils/Format.js（此处只决定 nil 文案）
 	#formatCompactMoney(value) {
-		if (value === null || value === undefined || !Number.isFinite(Number(value))) return '待计算';
-		const num = Number(value);
-		const abs = Math.abs(num);
-		const trim = (n) => n.toFixed(2).replace(/\.?0+$/, '');
-		let body;
-		if (abs >= 1e8) {
-			body = trim(abs / 1e8) + '亿';
-		} else if (abs >= 1e4) {
-			let wan = trim(abs / 1e4);
-			// 四舍五入到 10000 万时进位成亿
-			if (Number(wan) >= 10000) {
-				body = trim(abs / 1e8) + '亿';
-			} else {
-				body = wan + '万';
-			}
-		} else {
-			body = abs.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-		}
-		return (num < 0 ? '-¥' : '¥') + body;
+		return Format.fmtMoneyCompact(value, { trimZeros: true, nil: Format.PENDING });
 	}
 	#formatPercent(value) {
-		if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
-		return (Number(value) * 100).toFixed(2) + '%';
+		return Format.fmtPercent(value, { digits: 2, nil: Format.EM_DASH });
 	}
 
 	#formatUpdatedAt(value) {

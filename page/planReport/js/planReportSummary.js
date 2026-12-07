@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 方案汇总报告
  * URL: planReportSummary.html?workspaceId=xxx&planIds=id1,id2,...
  *
@@ -12,6 +12,8 @@ import { Repository_PlanGroup } from '../../../repository/Repository_PlanGroup.j
 import { Repository_PlanMeta } from '../../../repository/Repository_PlanMeta.js';
 import { Repository_PlanParams } from '../../../repository/Repository_PlanParams.js';
 import { SimulationCore } from '../../../service/SimulationCore.js';
+// 格式化层唯一入口：toFixed / toLocaleString / 千分位只在 Format.js 里出现
+import * as Format from '../../../infrastructure/utils/Format.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,18 +26,18 @@ function num(value) {
     return Number.isNaN(n) ? 0 : n;
 }
 
-/** 金额统一保留 4 位（与单方案报告页一致） */
+/** 金额统一保留 4 位（与单方案报告页一致）；nil → 0.0000（沿袭旧行为） */
 function money(value) {
-    return num(value).toLocaleString('zh-CN', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+    return Format.fmtMoney(value, { digits: 4, nil: '0.0000' });
 }
 
 function percent(value) {
-    return (num(value) * 100).toFixed(4) + '%';
+    return Format.fmtPercent(value, { digits: 4, nil: '0.0000%' });
 }
 
 /** 分母为 0 时显示 --（与报告页一致） */
 function percentOrDash(dividend, divisor) {
-    if (!divisor) return '--';
+    if (!divisor) return Format.DASH;
     return percent(dividend / divisor);
 }
 
@@ -45,7 +47,7 @@ function round4(value) {
 }
 
 function count(value) {
-    return Math.round(num(value)).toLocaleString('zh-CN');
+    return Format.fmtCount(value, { nil: '0' });
 }
 
 function escapeHtml(text) {

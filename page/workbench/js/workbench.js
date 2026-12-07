@@ -3,9 +3,9 @@
  * 负责整合数据管理和视图控制
  */
 import PlanGroupManager from './PlanGroupManager.js';
+import { planWindowName } from '../../shared/window-name.js';
 import PlanMetaManager from './PlanMetaManager.js';
 import WorkspaceManager from './WorkspaceManager.js';
-import LnsawTool from '../../../infrastructure/utils/LnsawTool.js';
 
 class Workbench {
 	// 空间管理
@@ -41,6 +41,12 @@ class Workbench {
 			this.#initializeShowToast();
 			// 初始化DOM元素引用
 			this.#initializeElements();
+			// t74：参数页/报告页的「帮助」跳到工作台 ?help=1，这里自动打开使用说明
+			try {
+				if (new URLSearchParams(window.location.search).get('help') === '1') {
+					setTimeout(() => this.#modals['help-modal']?.show(), 300);
+				}
+			} catch (e) { }
 			// 初始化模态框
 			this.#initializeModals();
 			// 初始化工作区管理器
@@ -79,6 +85,7 @@ class Workbench {
 	#initializeElements() {
 		const elements_id = {
 			createGroupBtn: 'create-group-btn',
+			emptyCreateGroupBtn: 'empty-create-group',
 			modifyGroupBtn: 'modify-group-btn',
 			removeGroupBtn: 'remove-group-btn',
 			saveGroupBtn: 'save-group-btn',
@@ -199,10 +206,10 @@ class Workbench {
 	 */
 	#initializeShowToast() {
 		this.#showToast = {
-			success: (message) => LnsawTool.showToast(message, 'success'),
-			warning: (message) => LnsawTool.showToast(message, 'warning'),
-			error: (message) => LnsawTool.showToast(message, 'danger'),
-			info: (message) => LnsawTool.showToast(message, 'info'),
+			success: (message) => window.ui.toast(message, 'success', 2000),
+			warning: (message) => window.ui.toast(message, 'warning', 2000),
+			error: (message) => window.ui.toast(message, 'danger', 2000),
+			info: (message) => window.ui.toast(message, 'info', 2000),
 		};
 	}
 
@@ -300,12 +307,14 @@ class Workbench {
 			onActivedCleared: () => {
 			},
 			toParams: (plan) => {
-				// 打开参数编辑页面
-				window.open(`/page/planParams/planParams.html?workspaceId=${this.#workbenchData.currentWorkspace.id}&groupId=${this.#workbenchData.currentPlanGroup.id}&planId=${plan.id}`, '_blank');
+				// 打开参数编辑页面（同方案的参数页已开着时，切到那个标签）
+				const win = window.open(`/page/planParams/planParams.html?workspaceId=${this.#workbenchData.currentWorkspace.id}&groupId=${this.#workbenchData.currentPlanGroup.id}&planId=${plan.id}`, planWindowName('params', plan.id));
+				win?.focus?.();
 			},
 			toReport: (plan) => {
-				// 打开参数编辑页面
-				window.open(`/page/planReport/planReport.html?workspaceId=${this.#workbenchData.currentWorkspace.id}&groupId=${this.#workbenchData.currentPlanGroup.id}&planId=${plan.id}`, '_blank');
+				// 打开报告页面（同方案的报告页已开着时，切到那个标签）
+				const win = window.open(`/page/planReport/planReport.html?workspaceId=${this.#workbenchData.currentWorkspace.id}&groupId=${this.#workbenchData.currentPlanGroup.id}&planId=${plan.id}`, planWindowName('report', plan.id));
+				win?.focus?.();
 			},
 		};
 
@@ -326,6 +335,8 @@ class Workbench {
 		// 使用Map和forEach优化事件监听设置
 		const clickListeners = new Map([
 			['createGroupBtn', () => this.#PlanGroupManager.openEditGroupModal_Create()],
+			// A3.1：空态按钮走与顶部「新建」完全相同的处理器
+			['emptyCreateGroupBtn', () => this.#PlanGroupManager.openEditGroupModal_Create()],
 			['modifyGroupBtn', () => this.#PlanGroupManager.openEditGroupModal_Modify()],
 			['removeGroupBtn', () => this.#PlanGroupManager.openRemoveGroupModal()],
 			['saveGroupBtn', () => this.#PlanGroupManager.saveGroup()],

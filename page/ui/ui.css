@@ -10,16 +10,34 @@
 :root {
   --ui-ink: #1D1D1F;
   --ui-ink-2: #6E6E73;
-  --ui-ink-3: #86868B;
+  --ui-ink-3: #76767B;
   --ui-line: #D2D2D7;
   --ui-line-soft: #E8E8ED;
   --ui-fill: #F5F5F7;
   --ui-blue: #0071E3;
   --ui-blue-hover: #0077ED;
   --ui-red: #D70015;
+  --ec-red: #D70015;
+  --ec-error: var(--ec-red);
+  /* 2026-12-07 新增（design-system 裁定，captain 批准）：只定义，暂不替换使用点 */
+  --ec-ink-placeholder: #B0B0B5;   /* 占位符专用灰（比 ink-3 浅） */
+  --ec-ink-disabled: #B0B0B5;      /* 禁用态文字（与 placeholder 同值、不同语义） */
+  --ec-surface: #FFFFFF;           /* 页面/卡内白底 */
+  --ec-error-bg: #FFF7F7;          /* 字段错误态底色（F-4 已用） */
+  --ec-warn-bg: #FFF9EC;           /* 警示块底色 */
+  --ec-danger-soft: #FBEFEE;       /* 危险提示底色 */
+  --ec-danger-ink: #8A2F28;        /* 危险提示文字（#A2544E 后续并入此 token） */
+  --ec-ink-hover: #333336;         /* 深色按钮 hover */
+  --ec-overlay-14: rgba(255, 255, 255, .14);
+  --ec-overlay-16: rgba(255, 255, 255, .16);
+  --ec-overlay-86: rgba(255, 255, 255, .86);
+  --ec-overlay-88: rgba(255, 255, 255, .88);
+  --ec-scrim: rgba(29, 29, 31, .28);   /* 遮罩层 */
   --ui-green: #2E7D4F;
   --ui-amber: #9A6700;
   --ui-font: "Sarasa Mono SC", ui-monospace, "DengXian", "Microsoft YaHei UI", "Microsoft YaHei", monospace;
+  --r-btn-page: 999px;
+  --r-btn: 8px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -160,7 +178,7 @@ body.ui-modal-open { overflow: hidden; }
   white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
-  transition: background .18s ease, color .18s ease, opacity .18s ease;
+  transition: background 0.16s ease-out, color 0.16s ease-out, opacity 0.16s ease-out;
 }
 .ui-btn:focus-visible { outline: 2px solid var(--ui-blue); outline-offset: 2px; }
 .ui-btn:disabled, .ui-btn.disabled { opacity: .38; pointer-events: none; }
@@ -184,7 +202,9 @@ body.ui-modal-open { overflow: hidden; }
 .ui-btn-outline-success { background: transparent; color: var(--ui-blue); border: none; }
 .ui-btn-sm { height: 30px; padding: 0 14px; font-size: 13px; }
 .ui-btn-lg { height: 46px; padding: 0 26px; font-size: 15px; }
-.ui-btn-group { display: inline-flex; align-items: center; }\n.ui-btn-group > .ui-btn { flex: 1 1 0; }\n.ui-btn-group.u-w-full { width: 100%; }
+.ui-btn-group { display: inline-flex; align-items: center; }
+.ui-btn-group > .ui-btn { flex: 1 1 0; }
+.ui-btn-group.u-w-full { width: 100%; }
 .ui-btn-group-sm > .ui-btn { height: 30px; padding: 0 10px; font-size: 13px; }
 
 /* 关闭按钮 */
@@ -230,11 +250,10 @@ body.ui-modal-open { overflow: hidden; }
   padding: 10px 12px;
   font-size: 15px;
   color: var(--ui-ink);
-  outline: none;
-  transition: border-color .15s ease;
+  transition: border-color 0.16s ease-out;
 }
 .ui-input:focus, .ui-select:focus { border-color: var(--ui-blue); }
-.ui-input::placeholder { color: #B0B0B5; }
+.ui-input::placeholder { color: var(--ec-ink-placeholder); }
 .ui-select {
   appearance: none;
   -webkit-appearance: none;
@@ -374,7 +393,7 @@ textarea.ui-input { resize: vertical; }
   padding: 20px 24px 12px;
   border-bottom: 1px solid var(--ui-line-soft);
 }
-.ui-dialog-title { font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+.ui-dialog-title { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
 .ui-dialog-body { padding: 20px 24px; overflow-y: auto; }
 .ui-dialog-footer {
   display: flex;
@@ -394,11 +413,12 @@ textarea.ui-input { resize: vertical; }
 }
 
 /* ---------- Toast ---------- */
+/* 与 ui.js 的 ui.toast() 配套：容器定位 + 堆叠 + 外观都在这里，页面不再各自覆盖 */
 .toast-container {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 1090;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1055;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -419,7 +439,7 @@ textarea.ui-input { resize: vertical; }
   pointer-events: auto;
   transform: translateY(8px);
   opacity: 0;
-  transition: opacity .2s ease, transform .2s ease;
+  transition: opacity 0.16s ease-out, transform 0.16s ease-out;
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast-body { flex: 1 1 auto; padding: 0; }
@@ -436,3 +456,74 @@ textarea.ui-input { resize: vertical; }
 .ui-toast-danger { background: var(--ui-red) !important; color: #fff !important; }
 .ui-toast-warning { background: var(--ui-amber) !important; color: #fff !important; }
 .ui-toast-info { background: var(--ui-ink) !important; color: #fff !important; }
+
+/* 键盘焦点环（工作台 + 参数页共用；报告页 planReport-b1.css 已有同款） */
+:focus-visible {
+  outline: 2px solid var(--ui-blue);
+  outline-offset: 2px;
+}
+/* 表单控件不再叠加 outline：input/select 基本都在 .ui-input-group 等容器里，
+   容器已用 focus-within / 自身边框/光晕给出焦点视觉，再加 outline 就是两层焦点框 */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* 共享顶栏（2026-12-07 从 workbench-b1 / planParams-b1 抽出，三页统一；报告页原先无样式） */
+.appbar {
+  position: sticky; top: 0; z-index: 100;
+  height: 64px; padding: 0 clamp(24px, 3vw, 80px);
+  display: flex; align-items: center; gap: 28px;
+  background: var(--ec-overlay-86);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--ec-line-soft);
+  /* 固定行高：不让各页 body 的 line-height（工作台 22px / 报告页 1.6）影响顶栏内部对齐 */
+  line-height: 22px;
+}
+.appbar-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand-mark {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: var(--ec-ink); color: #fff;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 600; letter-spacing: .5px;
+}
+.brand-name { font-size: 16px; font-weight: 600; color: var(--ec-ink); letter-spacing: .2px; }
+.appbar-nav { display: flex; align-items: center; gap: 22px; margin-left: 12px; }
+.appbar-link { font-size: 14px; color: var(--ec-ink-2); text-decoration: none; }
+.appbar-link.active, .appbar-link:hover { color: var(--ec-ink); }
+.appbar-link.is-disabled { color: var(--ec-ink-3); cursor: default; }
+.appbar-spacer { flex: 1; }
+.appbar-actions { display: flex; align-items: center; gap: 6px; }
+/* 顶栏内的动作按钮统一 14px 内边距，不受各页 .ui-btn-sm 覆盖影响 */
+.appbar-actions .ui-btn-sm { padding: 0 14px; }
+/* 数据空间切换器（顶栏右侧胶囊；原只写在 workbench-b1-panels.css，参数页/报告页因此没样式） */
+.workspace-switcher {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 13px 0 11px;
+  border: none; border-radius: 999px;
+  background: var(--ui-fill); color: var(--ui-ink);
+  font-family: inherit; font-size: 13px; cursor: pointer;
+  text-decoration: none;
+  transition: background .16s ease-out;
+}
+.workspace-switcher:hover { background: var(--ui-line-soft); }
+.workspace-switcher:focus-visible { outline: 2px solid var(--ui-blue); outline-offset: 2px; }
+.workspace-switcher .ws-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ui-blue); flex: 0 0 auto;
+}
+.workspace-switcher .ws-chevron {
+  width: 6px; height: 6px;
+  border-right: 1.5px solid var(--ui-ink-3);
+  border-bottom: 1.5px solid var(--ui-ink-3);
+  transform: rotate(45deg) translateY(-2px);
+  margin-left: 1px;
+  flex: 0 0 auto;
+}
+.space-pill {
+  font-size: 13px; color: var(--ec-ink-2);
+  padding: 6px 12px; margin-right: 8px;
+  border: 1px solid var(--ec-line-soft); border-radius: 999px;
+  white-space: nowrap; max-width: 560px; overflow: hidden; text-overflow: ellipsis;
+}

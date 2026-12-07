@@ -13,11 +13,19 @@
     </script>
 
     <meta charset="UTF-8">
+    <script>
+        // 标签名必须与"当前页面内容"一致：从其它页面导航过来时 window.name 会残留旧名字，
+        // 若不校正，window.open(url, 旧名字) 会把正在显示别的页面的标签当成参数页复用（覆盖/多开）。
+        (function () {
+            var planId = new URLSearchParams(location.search).get('planId');
+            window.name = planId ? 'ecomplan-params-' + planId : '';
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
     <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
     <title>全场景单品推演 - 方案参数</title>
-    <!-- UI 基础层（替代 Bootstrap） -->
+    <!-- UI 基础层 -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css">
     <link rel="stylesheet" href="../ui/ui.css">
     <link rel="stylesheet" href="../ui/ui-icons.css">
@@ -30,21 +38,26 @@
 
 <body>
     <!-- Toast 容器 -->
-    <div class="toast-container u-fixed u-top-0 u-end-0 u-p-3" style="z-index: 1080;"></div>
+    <!-- A7-10：与工作台/报告页一致 —— 不再覆盖 .toast-container 的右下定位（ui.css/public.css 已定义 bottom/right） -->
+    <div class="toast-container"></div>
 
     <!-- 头部：B1 应用栏 -->
-    <header class="appbar pp-appbar">
+    <header class="appbar">
         <a class="appbar-brand" href="../workbench/workbench.html" title="返回工作台">
             <span class="brand-mark">ec</span>
-            <span class="brand-name">方案参数</span>
+            <span class="brand-name">全场景单品推演</span>
         </a>
         <nav class="appbar-nav">
             <a class="appbar-link" href="../workbench/workbench.html">工作台</a>
-            <span class="appbar-link is-disabled">参数</span>
+            <a class="appbar-link" id="t74-report-link" href="#">报告</a>
         </nav>
         <div class="appbar-spacer"></div>
         <div class="appbar-actions">
-            <span class="space-pill main-title">默认工作区 →</span>
+            <a class="workspace-switcher" id="t74-space-link" href="../workbench/workbench.html" title="回到工作台切换数据空间">
+                <span class="ws-dot"></span>
+                <span id="current-workspace-name">默认工作区</span>
+            </a>
+            <a class="ui-btn ui-btn-ghost ui-btn-sm" id="help-btn" href="../workbench/workbench.html?help=1">帮助</a>
         </div>
     </header>
 
@@ -62,6 +75,15 @@
     </section>
 
     <main class="ui-container params-container">
+        <!-- A5 错误态：保留顶栏，只把内容区换成「结论 + 说明 + 两个出口」；正常路径保持 hidden -->
+        <section class="params-card pp-fatal" id="params-fatal" hidden>
+            <h2 id="params-fatal-title">方案参数读取失败</h2>
+            <p id="params-fatal-desc">可能是方案已被删除，或数据空间 / 方案组被移除。可以回工作台重选方案，或刷新重试。</p>
+            <div class="pp-headactions" id="params-fatal-actions">
+                <a class="ui-btn ui-btn-secondary" id="params-fatal-back" href="../workbench/workbench.html">返回工作台</a>
+                <button type="button" class="ui-btn ui-btn-primary" id="params-fatal-retry">刷新重试</button>
+            </div>
+        </section>
         <div class="pp-layout">
             <aside class="pp-steps" aria-label="填写步骤">
                 <div class="pp-steplabel">填写步骤</div>
@@ -213,7 +235,7 @@
                     <h4 class="card-title">商品信息</h4>
                 </div>
                 <div class="card-actions">
-                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_Goods" data-bs-target="#paramsModal_Goods">
+                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_Goods">
                         新增商品
                     </button>
                 </div>
@@ -222,7 +244,6 @@
                 <table class="data-table" id="goodsTable">
                     <thead>
                         <tr>
-                            <!-- <th scope="col" class="u-text-start">#</th> -->
                             <th scope="col" class="u-text-start">商品</th>
                             <th scope="col" class="u-text-end">件数</th>
                             <th scope="col" class="u-text-end">含税成本</th>
@@ -253,7 +274,7 @@
                     <h4 class="card-title">赠品信息</h4>
                 </div>
                 <div class="card-actions">
-                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_Gift" data-bs-target="#paramsModal_Gift">
+                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_Gift">
                         新增赠品
                     </button>
                 </div>
@@ -262,7 +283,6 @@
                 <table class="data-table" id="giftTable">
                     <thead>
                         <tr>
-                            <!-- <th scope="col" class="u-text-start">#</th> -->
                             <th scope="col" class="u-text-start">赠品</th>
                             <th scope="col" class="u-text-end">件数</th>
                             <th scope="col" class="u-text-end">含税成本</th>
@@ -294,7 +314,7 @@
                     <h4 class="card-title">每单支出</h4>
                 </div>
                 <div class="card-actions">
-                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpensePerOrder" data-bs-target="#paramsModal_ExpensePerOrder">
+                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpensePerOrder">
                         新增支出
                     </button>
                 </div>
@@ -303,7 +323,6 @@
                 <table class="data-table" id="expensePerOrderTable">
                     <thead>
                         <tr>
-                            <!-- <th scope="col" class="u-text-start">#</th> -->
                             <th scope="col" class="u-text-start">支出名称</th>
                             <th scope="col" class="u-text-end">支出成本</th>
                             <th scope="col" class="u-text-end">进项税率</th>
@@ -333,7 +352,7 @@
                     <h4 class="card-title">部分订单支出</h4>
                 </div>
                 <div class="card-actions">
-                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpenseMNPerOrder" data-bs-target="#paramsModal_ExpenseMNPerOrder">
+                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpenseMNPerOrder">
                         新增支出
                     </button>
                 </div>
@@ -342,7 +361,6 @@
                 <table class="data-table" id="expenseMNPerOrderTable">
                     <thead>
                         <tr>
-                            <!-- <th scope="col" class="u-text-start">#</th> -->
                             <th scope="col" class="u-text-start">支出名称</th>
                             <th scope="col" class="u-text-end">订单比例</th>
                             <th scope="col" class="u-text-end">支出成本</th>
@@ -376,7 +394,7 @@
                     <h4 class="card-title">固定支出</h4>
                 </div>
                 <div class="card-actions">
-                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpenseFixed" data-bs-target="#paramsModal_ExpenseFixed">
+                    <button type="button" class="ui-btn ui-btn-primary section-add-btn" data-ui-open="#paramsModal_ExpenseFixed">
                         新增支出
                     </button>
                 </div>
@@ -385,7 +403,6 @@
                 <table class="data-table" id="expenseFixedTable">
                     <thead>
                         <tr>
-                            <!-- <th scope="col" class="u-text-start">#</th> -->
                             <th scope="col" class="u-text-start">支出名称</th>
                             <th scope="col" class="u-text-end">支出成本</th>
                             <th scope="col" class="u-text-end">进项税率</th>
@@ -438,7 +455,7 @@
             <div class="ui-dialog-panel ui-dialog-center ui-dialog-xl">
                 <div class="ui-dialog-content">
                     <div class="ui-dialog-header u-bg-light">
-                        <h5 class="ui-dialog-title u-bold"><i class="bi bi-box-seam u-mr-2"></i>添加商品</h5>
+                        <h5 class="ui-dialog-title u-bold">添加商品</h5>
                         <button type="button" class="ui-btn-close" data-ui-close></button>
                     </div>
 
@@ -612,7 +629,7 @@
             <div class="ui-dialog-panel ui-dialog-center ui-dialog-xl">
                 <div class="ui-dialog-content">
                     <div class="ui-dialog-header u-bg-light">
-                        <h5 class="ui-dialog-title u-bold"><i class="bi bi-box-seam u-mr-2"></i>添加赠品</h5>
+                        <h5 class="ui-dialog-title u-bold">添加赠品</h5>
                         <button type="button" class="ui-btn-close" data-ui-close></button>
                     </div>
 
@@ -800,7 +817,7 @@
             <div class="ui-dialog-panel ui-dialog-center ui-dialog-xl">
                 <div class="ui-dialog-content">
                     <div class="ui-dialog-header u-bg-light">
-                        <h5 class="ui-dialog-title u-bold"><i class="bi bi-expensePerOrder u-mr-2"></i>添加每单支出</h5>
+                        <h5 class="ui-dialog-title u-bold">添加每单支出</h5>
                         <button type="button" class="ui-btn-close" data-ui-close></button>
                     </div>
 
@@ -846,7 +863,7 @@
                                         <p class="u-small u-primary u-mb-0"></p>
                                     </div>
                                     <div class="u-grid">
-                                        <div class="ui-btn-group u-w-full">
+                                        <div class="ui-btn-group u-w-full segmented-toggle">
                                             <input type="radio" class="ui-check" name="expensePerOrderCostType"
                                                 id="expensePerOrder-cost_type_money" autocomplete="off" checked>
                                             <label class="ui-btn ui-btn-outline-primary"
@@ -874,7 +891,7 @@
                                         <p class="u-small u-primary u-mb-0"></p>
                                     </div>
                                     <div class="u-grid">
-                                        <div class="ui-btn-group u-w-full">
+                                        <div class="ui-btn-group u-w-full segmented-toggle">
                                             <input type="radio" class="ui-check" name="expensePerOrderTax"
                                                 id="expensePerOrder-with_tax" autocomplete="off" checked>
                                             <label class="ui-btn ui-btn-outline-primary"
@@ -941,7 +958,7 @@
             <div class="ui-dialog-panel ui-dialog-center ui-dialog-xl">
                 <div class="ui-dialog-content">
                     <div class="ui-dialog-header u-bg-light">
-                        <h5 class="ui-dialog-title u-bold"><i class="bi bi-expenseMNPerOrder u-mr-2"></i>添加部分订单支出</h5>
+                        <h5 class="ui-dialog-title u-bold">添加部分订单支出</h5>
                         <button type="button" class="ui-btn-close" data-ui-close></button>
                     </div>
 
@@ -1002,7 +1019,7 @@
                                         <p class="u-small u-primary u-mb-0"></p>
                                     </div>
                                     <div class="u-grid">
-                                        <div class="ui-btn-group u-w-full">
+                                        <div class="ui-btn-group u-w-full segmented-toggle">
                                             <input type="radio" class="ui-check" name="expenseMNPerOrder-cost_type"
                                                 id="expenseMNPerOrder-cost_type_money" autocomplete="off" checked>
                                             <label class="ui-btn ui-btn-outline-primary"
@@ -1030,7 +1047,7 @@
                                         <p class="u-small u-primary u-mb-0"></p>
                                     </div>
                                     <div class="u-grid">
-                                        <div class="ui-btn-group u-w-full">
+                                        <div class="ui-btn-group u-w-full segmented-toggle">
                                             <input type="radio" class="ui-check" name="expenseMNPerOrderTax"
                                                 id="expenseMNPerOrder-with_tax" autocomplete="off" checked>
                                             <label class="ui-btn ui-btn-outline-primary"
@@ -1132,7 +1149,7 @@
             <div class="ui-dialog-panel ui-dialog-center ui-dialog-xl">
                 <div class="ui-dialog-content">
                     <div class="ui-dialog-header u-bg-light">
-                        <h5 class="ui-dialog-title u-bold"><i class="bi bi-expensePerOrder u-mr-2"></i>添加固定支出</h5>
+                        <h5 class="ui-dialog-title u-bold">添加固定支出</h5>
                         <button type="button" class="ui-btn-close" data-ui-close></button>
                     </div>
 
@@ -1179,7 +1196,7 @@
                                         <p class="u-small u-primary u-mb-0"></p>
                                     </div>
                                     <div class="u-grid">
-                                        <div class="ui-btn-group u-w-full">
+                                        <div class="ui-btn-group u-w-full segmented-toggle">
                                             <input type="radio" class="ui-check" name="expenseFixedCostType"
                                                 id="expenseFixed-cost_type_money" autocomplete="off" checked>
                                             <label class="ui-btn ui-btn-outline-primary"

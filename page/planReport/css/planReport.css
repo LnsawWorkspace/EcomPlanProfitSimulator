@@ -49,7 +49,7 @@ body {
     border-radius: 12px;
     padding: 1.5rem;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    transition: all 0.3s ease;
+    transition: transform 0.16s ease-out, box-shadow 0.16s ease-out;
     ;
 }
 

@@ -53,9 +53,7 @@
 }
 
 /* 内容变化时的动画触发器 */
-.group-content * {
-  transition: all 0.4s ease;
-}
+
 
 /* 隐藏滚动条 - Chrome/Safari/Opera */
 .group-content::-webkit-scrollbar {
@@ -76,7 +74,7 @@
   border-radius: var(--radius-md);
   background-color: var(--card-bg);
   border: 1px solid var(--border-color);
-  transition: all var(--transition);
+  transition: background-color 0.16s ease-out;
   cursor: pointer;
   position: relative;
   overflow: hidden;
@@ -136,7 +134,7 @@
   border-radius: 2rem 0.25rem 2rem 0.25rem;
   /* 移除阴影 */
   /* 确保有过渡效果 */
-  transition: all 0.5s ease;
+  transition: background-image 0.16s ease-out, border-color 0.16s ease-out, border-radius 0.16s ease-out;
   position: relative;
   overflow: hidden;
 }

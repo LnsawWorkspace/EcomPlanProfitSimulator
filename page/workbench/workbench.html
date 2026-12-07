@@ -4,6 +4,13 @@
 <head>
 
     <script>
+        // 工作台永远不该是 window.open(url, name) 的复用目标：
+        // 标签页从报告/参数页导航回工作台后，window.name 仍会残留（浏览器规范），
+        // 若不清空，再点「查看报告」会把正在显示工作台的标签直接导航成报告页（覆盖工作台）。
+        window.name = '';
+    </script>
+
+    <script>
         var _hmt = _hmt || [];
         (function () {
             var hm = document.createElement("script");
@@ -55,14 +62,13 @@
 
     <!-- 头部导航 -->
     <header class="appbar">
-        <div class="appbar-brand">
+        <a class="appbar-brand" href="./workbench.html">
             <span class="brand-mark">ec</span>
             <span class="brand-name">全场景单品推演</span>
-        </div>
+        </a>
         <nav class="appbar-nav">
-            <a class="appbar-link active" href="./workbench.html">工作台</a>
+            <a class="appbar-link active" href="./workbench.html" aria-current="page">工作台</a>
             <span class="appbar-link is-disabled">报告</span>
-            <span class="appbar-link is-disabled">图表</span>
         </nav>
         <div class="appbar-spacer"></div>
         <div class="appbar-actions">
@@ -70,7 +76,6 @@
                 <span class="ws-dot"></span>
                 <span id="current-workspace-name">默认工作区</span>
             </button>
-            <button class="ui-btn ui-btn-ghost ui-btn-sm" id="export-data-btn" title="导出全部本地数据为 JSON 备份">导出数据</button>
             <button class="ui-btn ui-btn-ghost ui-btn-sm" id="help-btn">帮助</button>
         </div>
     </header>
@@ -129,7 +134,7 @@
                             </ul>
                         </div>
                     </nav>
-                </aside>
+            </aside>
 
                 <!-- 右侧内容区 -->
                 <section class="wb-main">
@@ -149,8 +154,14 @@
                         </div>
                     </div>
                     <div id="workbench-empty" class="wb-empty">
-                        <div class="wb-empty-title">开始你的第一次推演</div>
-                        <div class="wb-empty-desc">从左侧选择一个方案组；还没有的话，点左侧「新建」创建方案组，再建方案、填参数。</div>
+                        <div class="wb-empty-main">
+                            <div class="wb-empty-title">开始你的第一次推演</div>
+                            <div class="wb-empty-desc">从左侧选择一个方案组；还没有的话，点左侧「新建」创建方案组，再建方案、填参数。</div>
+                        </div>
+                        <!-- A3.1：空态补行动入口，点击走与顶部「新建」相同的处理器 -->
+                        <div class="wb-empty-actions">
+                            <button type="button" class="ui-btn ui-btn-primary" id="empty-create-group">新建方案组</button>
+                        </div>
                     </div>
                     <div id="group-detail" style="display: none;">
                         <!-- 方案组头部信息卡片 -->
@@ -285,7 +296,7 @@
 
             <div class="workspace-note">
                 <i class="bi bi-exclamation-triangle"></i>
-                <span>数据保存在浏览器本地。清除浏览器数据会同时清空所有空间，请定期使用右上角「导出数据」备份。</span>
+                <span>数据保存在浏览器本地。清除浏览器数据会同时清空所有空间。</span>
             </div>
 
             <div class="workspace-search search-container">
@@ -506,7 +517,7 @@
                         <li><b>看结论</b>：保存参数后回到工作台，卡片会直接显示利润和成本利润率；点「查看报告」看完整报告与 6 张分析图。</li>
                         <li><b>做汇总</b>：勾选多个方案（可跨方案组、不跨数据空间）→「查看汇总报告」。</li>
                     </ol>
-                    <div class="help-tip">数据只存在本机浏览器（IndexedDB）：清除浏览器数据会丢失，请定期用右上角「导出数据」备份。</div>
+                    <div class="help-tip">数据只存在本机浏览器（IndexedDB）：清除浏览器数据会丢失。</div>
                     <div class="help-tip">方案组/方案名称不可重复；删除操作不可撤销，删除数据空间会清空该空间全部数据。</div>
                 </div>
                 <div class="ui-dialog-footer">

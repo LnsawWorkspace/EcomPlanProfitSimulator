@@ -1,7 +1,7 @@
 /*
  * backup.js —— 数据导出（只读：只读 IndexedDB + 触发下载，不修改任何数据）
  *
- * 用法：工作台页顶部「导出数据」按钮；或在控制台调用
+ * 用法：界面上暂无入口（按钮已移除），仅在控制台调用
  *   await window.ecomplanBackup.dump()      // 返回备份对象
  *   window.ecomplanBackup.download(obj)     // 触发下载并返回文件名
  *
@@ -85,12 +85,12 @@
                 if (window.ecomplanDebug && window.__ecomplan) {
                     window.__ecomplan.lastExport = { fileName: fileName, databases: total };
                 }
-                if (typeof LnsawTool !== 'undefined' && LnsawTool.showToast) {
-                    LnsawTool.showToast('已导出 ' + total + ' 个数据库：' + fileName, 'success', 4000);
+                if (window.ui && typeof window.ui.toast === 'function') {
+                    window.ui.toast('已导出 ' + total + ' 个数据库：' + fileName, 'success', 4000);
                 }
             } catch (error) {
-                if (typeof LnsawTool !== 'undefined' && LnsawTool.showToast) {
-                    LnsawTool.showToast('导出失败：' + (error && error.message ? error.message : error), 'danger', 5000);
+                if (window.ui && typeof window.ui.toast === 'function') {
+                    window.ui.toast('导出失败：' + (error && error.message ? error.message : error), 'danger', 5000);
                 }
             } finally {
                 button.disabled = false;

@@ -6,13 +6,12 @@
 :root {
   --ec-ink: #1D1D1F;
   --ec-ink-2: #6E6E73;
-  --ec-ink-3: #86868B;
+  --ec-ink-3: #76767B;
   --ec-line: #D2D2D7;
   --ec-line-soft: #E8E8ED;
   --ec-fill: #F5F5F7;
   --ec-blue: #0071E3;
   --ec-blue-hover: #0077ED;
-  --ec-red: #D70015;
   --ec-font: "Sarasa Mono SC", ui-monospace, "DengXian", "Microsoft YaHei UI", "Microsoft YaHei", monospace;
 }
 
@@ -25,41 +24,19 @@ body {
   padding-bottom: 96px;
 }
 
-/* ---------- 顶栏 ---------- */
-.appbar {
-  position: sticky; top: 0; z-index: 100;
-  height: 64px; padding: 0 clamp(24px, 3vw, 80px);
-  display: flex; align-items: center; gap: 28px;
-  background: rgba(255, 255, 255, .88);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--ec-line-soft);
-}
-.appbar-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand-mark {
-  width: 28px; height: 28px; border-radius: 8px;
-  background: var(--ec-ink); color: #fff;
-  display: grid; place-items: center;
-  font-size: 12px; font-weight: 600; letter-spacing: .5px;
-}
-.brand-name { font-size: 16px; font-weight: 600; color: var(--ec-ink); letter-spacing: .2px; }
-.appbar-nav { display: flex; align-items: center; gap: 22px; margin-left: 12px; }
-.appbar-link { font-size: 14px; color: var(--ec-ink-2); text-decoration: none; }
-.appbar-link.active, .appbar-link:hover { color: var(--ec-ink); }
-.appbar-link.is-disabled { color: var(--ec-ink-3); cursor: default; }
-.appbar-spacer { flex: 1; }
-.appbar-actions { display: flex; align-items: center; gap: 6px; }
-.space-pill {
-  font-size: 13px; color: var(--ec-ink-2);
-  padding: 6px 12px;
-  border: 1px solid var(--ec-line-soft); border-radius: 999px;
-  white-space: nowrap; max-width: 560px; overflow: hidden; text-overflow: ellipsis;
-}
+/* 隐藏页面滚动条（仍可滚动、仍可用键盘/触控板） */
+html { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 
 /* ---------- 布局 ---------- */
 .params-container {
-  max-width: clamp(1180px, 92vw, 1680px) !important;
-  padding-left: clamp(24px, 4vw, 64px);
-  padding-right: clamp(24px, 4vw, 64px);
+  width: min(1600px, calc(100% - 96px));
+  max-width: none !important;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 0;
+  padding-right: 0;
 }
 .pp-layout {
   display: grid;
@@ -111,7 +88,7 @@ body {
 .card-body { padding: 4px 0 20px !important; }
 .card-body .ui-row { margin-bottom: 20px !important; }
 .card-body .ui-row:last-child { margin-bottom: 0 !important; }
-.card-body .ui-row p { color: var(--ec-ink-3) !important; font-size: 12px !important; }
+.card-body .ui-row p:not(.pp-field-error) { color: var(--ec-ink-3) !important; font-size: 12px !important; }
 
 /* ---------- 表单控件 ---------- */
 label.ui-label {
@@ -130,12 +107,14 @@ label.ui-label {
   font-size: 16px !important;
   color: var(--ec-ink) !important;
   box-shadow: none !important;
-  transition: border-color .15s ease;
+  transition: border-color 0.16s ease-out;
 }
-.ui-input::placeholder { color: #B0B0B5 !important; }
+.ui-input::placeholder { color: var(--ec-ink-placeholder) !important; }
 .ui-input:focus, .ui-select:focus {
   border-bottom-color: var(--ec-blue) !important;
   box-shadow: none !important;
+}
+.ui-input:focus:not(:focus-visible), .ui-select:focus:not(:focus-visible) {
   outline: none;
 }
 .ui-input-group { border-bottom: 1px solid var(--ec-line); }
@@ -167,7 +146,7 @@ label.ui-label {
   height: 38px; padding: 0 20px;
   border: none; border-radius: 999px;
   font-size: 14px; font-weight: 400; box-shadow: none !important;
-  transition: background .18s ease, color .18s ease, opacity .18s ease;
+  transition: background 0.16s ease-out, color 0.16s ease-out, opacity 0.16s ease-out;
 }
 .ui-btn-primary { background: var(--ec-blue) !important; color: #fff !important; }
 .ui-btn-primary:hover, .ui-btn-primary:focus { background: var(--ec-blue-hover) !important; }
@@ -185,7 +164,7 @@ label.ui-label {
 .data-table { border-collapse: collapse; width: 100%; }
 .data-table thead { background: transparent !important; }
 .data-table th {
-  font-size: 11px !important; font-weight: 500 !important;
+  font-weight: 500 !important;
   letter-spacing: .6px; text-transform: uppercase;
   color: var(--ec-ink-3) !important;
   padding: 10px 8px !important;
@@ -210,7 +189,7 @@ label.ui-label {
 .pp-side { position: sticky; top: 88px; }
 .pp-side-card {
   background: var(--ec-fill);
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 28px;
 }
 .pp-side-eyebrow {
@@ -220,7 +199,7 @@ label.ui-label {
 .pp-side-profit { display: flex; flex-direction: column; gap: 4px; margin-bottom: 22px; }
 .pp-side-label { font-size: 12px; color: var(--ec-ink-3); }
 .pp-side-value {
-  font-size: 44px; line-height: 1.05; font-weight: 600;
+  font-size: 48px; line-height: 1.05; font-weight: 600;
   letter-spacing: -.03em; color: var(--ec-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -252,7 +231,7 @@ label.ui-label {
 .submit-section .ui-btn { height: 44px; padding: 0 26px; font-size: 15px; }
 
 /* ---------- 弹窗：压平为 B1 ---------- */
-.ui-dialog-content { border: none !important; border-radius: 20px !important; box-shadow: 0 24px 64px rgba(0, 0, 0, .18) !important; }
+.ui-dialog-content { border: none !important; border-radius: 12px !important; box-shadow: 0 24px 64px rgba(0, 0, 0, .18) !important; }
 .ui-dialog-header { border-bottom: 1px solid var(--ec-line-soft) !important; padding: 20px 24px 12px !important; background: #fff !important; }
 .ui-dialog-header.u-bg-light { background: #fff !important; }
 .ui-dialog-title { font-size: 21px !important; font-weight: 600 !important; letter-spacing: -.01em; }
@@ -281,7 +260,7 @@ label.ui-label {
 .pp-head { padding: 36px 0 0; }
 .pp-head-inner {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
-  padding-left: clamp(24px, 4vw, 64px); padding-right: clamp(24px, 4vw, 64px);
+  padding-left: 0; padding-right: 0;
 }
 .pp-crumbs { font-size: 13px; color: var(--ec-ink-3); margin-bottom: 10px; }
 .pp-crumbs a { color: var(--ec-ink-2); text-decoration: none; }
@@ -307,7 +286,7 @@ label.ui-label {
   display: flex; align-items: baseline; gap: 10px;
   padding: 9px 10px; border-radius: 8px;
   font-size: 14px; color: var(--ec-ink-2); text-decoration: none;
-  transition: background .15s ease, color .15s ease;
+  transition: background 0.16s ease-out, color 0.16s ease-out;
 }
 #pp-steps li a:hover { background: var(--ec-fill); color: var(--ec-ink); }
 #pp-steps li .n { font-size: 12px; color: var(--ec-ink-3); width: 20px; flex: 0 0 auto; }
@@ -341,8 +320,10 @@ label.ui-label {
   .pp-layout { grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; }
 }
 /* 表格再紧凑一点，尽量在表单列内放下，不出现横向滚动 */
-.data-table th { font-size: 11px !important; padding: 10px 6px !important; }
-.data-table td { font-size: 13px !important; padding: 11px 6px !important; }
+.data-table th { font-size: 12px !important; padding: 10px 6px !important; }
+.data-table td { font-size: 14px !important; padding: 11px 6px !important; }
+/* A7-7 相邻行行线（与报告页同规则） */
+.data-table tbody tr + tr td { border-top: 1px solid var(--ec-line-soft); }
 .data-table { min-width: 700px; }
 /* 分段控件：保证 5 个字在 94px 内不溢出 */
 .ui-check + .ui-btn-outline-primary { padding-left: 8px !important; padding-right: 8px !important; font-size: 13px !important; }
@@ -356,29 +337,31 @@ label.ui-label {
   padding: 0 12px !important;
   background: var(--ec-fill) !important;
   border: none !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   font-size: 15px !important;
   color: var(--ec-ink) !important;
   box-shadow: none !important;
-  transition: background .15s ease, box-shadow .15s ease;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out;
 }
-.ui-input::placeholder { color: #B0B0B5 !important; }
+.ui-input::placeholder { color: var(--ec-ink-placeholder) !important; }
 .ui-input:hover, .ui-select:hover { background: #EFEFF2 !important; }
 .ui-input:focus, .ui-select:focus {
   background: #FFFFFF !important;
   box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px var(--ec-blue) !important;
   border: none !important;
+}
+.ui-input:focus:not(:focus-visible), .ui-select:focus:not(:focus-visible) {
   outline: none;
 }
 .ui-input-group {
   height: 44px;
   border: none !important;
   background: var(--ec-fill) !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   display: flex;
   align-items: center;
   padding: 0 12px !important;
-  transition: background .15s ease, box-shadow .15s ease;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out;
 }
 .ui-input-group:hover { background: #EFEFF2 !important; }
 .ui-input-group:focus-within {
@@ -393,7 +376,8 @@ label.ui-label {
   flex: 1 1 auto;
   min-width: 0;
 }
-.ui-input-group .ui-input:focus { box-shadow: none !important; background: transparent !important; }
+.ui-input-group .ui-input:focus,
+.ui-input-group .ui-select:focus { box-shadow: none !important; background: transparent !important; }
 .ui-input-group-text {
   color: var(--ec-ink-3) !important;
   font-size: 14px !important;
@@ -435,7 +419,7 @@ body { padding-bottom: 48px !important; }
   margin-top: 18px;
 }
 .pp-side-actions .ui-btn {
-  height: 40px;
+  height: 38px;
   padding: 0 8px;
   font-size: 13px;
 }
@@ -459,7 +443,7 @@ body { padding-bottom: 48px !important; }
   top: 64px;
   z-index: 80;
   background: #FFFFFF;
-  transition: padding .15s ease;
+  transition: padding 0.16s ease-out;
 }
 body.pp-head-compact .pp-head {
   padding-top: 10px !important;
@@ -477,7 +461,7 @@ body.pp-head-compact .pp-back { font-size: 13px; }
 .pp-side { top: 144px; }
 /* 防止标题高度变化触发滚动锚定回弹，导致压缩状态闪烁 */
 html, body { overflow-anchor: none; }
-.pp-head { transition: padding .2s cubic-bezier(.25, .1, .25, 1) !important; }
+.pp-head { transition: padding 0.16s ease-out !important; }
 /* 实时结论：去掉指标行之间的分隔线 */
 .pp-side-row { border-top: none !important; }
 /* ============================================================
@@ -491,7 +475,7 @@ html, body { overflow-anchor: none; }
   height: 44px;
   padding: 3px;
   background: var(--ec-fill) !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   box-sizing: border-box;
 }
 .segmented-toggle label.ui-btn {
@@ -509,7 +493,7 @@ html, body { overflow-anchor: none; }
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  transition: background .15s ease, box-shadow .15s ease, color .15s ease;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out, color 0.16s ease-out;
 }
 .segmented-toggle label.ui-btn:hover { color: var(--ec-ink) !important; }
 .segmented-toggle .ui-check:checked + label.ui-btn {
@@ -520,7 +504,7 @@ html, body { overflow-anchor: none; }
 }
 .segmented-toggle .ui-check:focus-visible + label.ui-btn {
   outline: 2px solid var(--ec-blue);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 /* 分段控件两个选项都保持独立圆角，避免选中块右侧是直角 */
 .segmented-toggle label.ui-btn:first-of-type,
@@ -549,11 +533,11 @@ html, body { overflow-anchor: none; }
 }
 /* 标题压缩/展开过渡 */
 .pp-title { transition: font-size .2s cubic-bezier(.25, .1, .25, 1), line-height .2s cubic-bezier(.25, .1, .25, 1); }
-.pp-crumbs { transition: margin-bottom .2s ease; }
+.pp-crumbs { transition: margin-bottom 0.16s ease-out; }
 .pp-sub {
   max-height: 48px;
   overflow: hidden;
-  transition: max-height .2s ease, opacity .15s ease, margin .2s ease;
+  transition: max-height 0.2s ease-out, opacity 0.16s ease-out, margin 0.2s ease-out;
 }
 /* 表格最后一行不再画底边，避免和分区之间的分割线重复 */
 .params-card .data-table tbody tr:last-child > td {
@@ -623,3 +607,146 @@ body.pp-sticky-ready .pp-steps,
 body.pp-sticky-ready .pp-side {
   transition: top .2s cubic-bezier(.25, .1, .25, 1);
 }
+
+/* A2-8 分段单选（视觉隐藏）补 font-size，清掉浏览器默认 13.3333px */
+.segmented-toggle .ui-check {
+  font-size: 13px;
+}
+
+/* A3.2 空态：不渲染表头，提示行改整块（不加“去添加”链接） */
+table:has(.table-empty-row) thead {
+  display: none;
+}
+table:has(.table-empty-row) .table-empty-row td {
+  display: block;
+  text-align: left;
+  border: 0;
+  padding: 24px 0;
+}
+
+/* t51 参数页内联错误条：与报告页 #report-fatal 对齐（title 22/600/1.3、desc 13/1.6、按钮 34px/12px） */
+#params-fatal {
+  margin: 24px 0 !important; /* .params-card 的 margin:0!important 会压掉，需要同级 !important */
+}
+#params-fatal-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -.01em;
+  color: var(--ec-ink);
+}
+#params-fatal-desc {
+  margin: 8px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ec-ink-3);
+}
+#params-fatal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+}
+#params-fatal-actions .ui-btn {
+  height: 34px;
+  padding: 0 16px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+@media (max-width: 700px) {
+  #params-fatal {
+    margin: 16px 0 !important;
+  }
+  #params-fatal-actions {
+    gap: 10px;
+  }
+  #params-fatal-actions .ui-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* t57 字段级错误态：百分比支出未选来源 / 数值校验（收编 t55/t61 的内联样式） */
+body .ui-input[aria-invalid="true"],
+body .ui-select[aria-invalid="true"],
+body .ui-input.is-invalid,
+body .ui-select.is-invalid,
+body .is-invalid {
+  box-shadow: inset 0 0 0 1px var(--ec-error) !important;
+  background: #FFF7F7 !important;
+}
+/* 说明文字：页面存在 `.card-body .ui-row p { color: ink3 !important }`，需同级 !important 才能显示语义红 */
+.pp-field-error,
+.field-error {
+  color: var(--ec-error) !important;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+/* t57 追加：聚焦态错误红框（.ui-input-group .ui-input:focus 的清空规则特异性 0,3,0） */
+body .ui-input-group .ui-input[aria-invalid=true] {
+  box-shadow: inset 0 0 0 1px var(--ec-error) !important;
+  background: #FFF7F7 !important;
+}
+/* t57 追加：行级错误（表格行） */
+tr.row-invalid {
+  background: #FFF3F3 !important;
+  box-shadow: inset 0 0 0 1px var(--ec-error);
+}
+
+/* t67 参数页空态（t66 结构）：与报告页 .rp-table-empty 对齐 */
+.rp-table-empty {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+  padding: 24px 0 8px;
+  font-size: 13px;
+  color: var(--ec-ink-3);
+  text-align: left;
+}
+.rp-table-empty > div { min-width: 0; }
+.rp-table-empty .t {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ec-ink);
+}
+.rp-table-empty .d {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ec-ink-3);
+}
+.rp-table-empty .rp-link {
+  justify-self: end;
+  align-self: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ec-blue);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rp-table-empty .rp-link:hover { text-decoration: underline; }
+/* 空态 td：恢复 table-cell（display:block 会让 fixed 表格塌成 1px），内边距交给 .rp-table-empty */
+table:has(.table-empty-row) .table-empty-row td {
+  display: table-cell !important;
+  padding: 0 !important;
+  border: 0 !important;
+  text-align: left !important;
+}
+/* 注：保存卡不单独 sticky —— 父级 .pp-side 已 sticky（top 88），卡落点 scroll 0 时 y=220、滚动后 y=144 */
+
+/* t73 配套：保存被拦时「预览含未保存非法行」提示 + 数字降透明（#B25000 属 C-01 债务，暂不建 token） */
+.pp-preview-stale { color: #B25000; font-size: 12px; line-height: 1.5; margin: 0 0 8px; }
+.pp-side-card.is-preview-stale .pp-side-profit,
+.pp-side-card.is-preview-stale .pp-side-rows { opacity: .55; }

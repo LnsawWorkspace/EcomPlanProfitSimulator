@@ -1,6 +1,3 @@
-.toast-container {
-    position: fixed;
-    bottom: calc(1.5rem + 10px);
-    right: calc(1.5rem + 5px);
-    z-index: 1055;
-}
+/* Toast 容器定位已归入 ui/ui.css（与 ui/ui.js 的 ui.toast() 配套，服务三页）。
+   这里不再重复定义，避免"同一组件两份样式互相覆盖"。
+   注意：6 个图页 / 汇总页 / 对比页不加载 ui.css，它们的 toast 走 Bootstrap 自带定位。 */

@@ -13,7 +13,7 @@ body #workspace-container {
   margin: 0 !important;
   padding: 40px 48px !important;
   background: #FFFFFF !important;
-  border-radius: 0 0 20px 20px !important;
+  border-radius: 0 0 12px 12px !important;
   box-shadow: 0 0 0 100vmax rgba(29, 29, 31, .28), 0 40px 100px rgba(0, 0, 0, .28) !important;
   overflow: auto !important;
   z-index: 60 !important;
@@ -66,7 +66,7 @@ body .workspace-footer-btn .ui-btn { height: 34px; padding: 0 18px; font-size: 1
 
 /* ---------- 弹窗细节 ---------- */
 body .ui-dialog-panel { max-width: 520px; }
-body .ui-dialog-content { padding: 4px 6px; }
+body .ui-dialog-content { padding: 0; }
 body .ui-dialog-header { padding: 20px 22px 8px; }
 body .ui-dialog-body { padding: 12px 22px 20px; }
 body .ui-dialog-footer { padding: 8px 22px 20px; }
@@ -94,18 +94,16 @@ body .ui-dialog .help-tip {
 body .ui-dialog .ui-label { font-size: 12px; color: var(--ec-ink-3); }
 
 /* ---------- Toast ---------- */
-body .toast-container .toast {
-  border: none !important; border-radius: 14px !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .16) !important;
-  font-size: 14px !important; overflow: hidden;
-}
-body .toast-container .toast-header { border-bottom: 1px solid var(--ec-line-soft) !important; }
-body .toast-container .toast-body { padding: 12px 16px; }
+/* Toast 是全局组件（结构在 ui/ui.js，样式在 ui/ui.css），工作台不再做页面级覆盖；
+   原先这里有 .toast / .toast-body / .toast-header 三条本地规则，导致同一组件三页长得不一样
+   （其中 body 的内边距与外层叠加，把单行提示撑到 70px 高）。 */
 
 /* 未选择方案组时的空状态 */
-body .wb-empty { padding: 120px 0 0; max-width: 520px; }
+body .wb-empty { padding: 48px 0 0; max-width: 520px; }
 body .wb-empty-title { font-size: 40px; line-height: 1.1; letter-spacing: -.03em; font-weight: 600; color: var(--ec-ink); margin-bottom: 14px; }
 body .wb-empty-desc { font-size: 15px; line-height: 1.7; color: var(--ec-ink-2); }
+/* t51：空态行动入口与说明文案留 20px 间距 */
+.wb-empty-actions { margin-top: 20px; }
 /* ============================================================
    方案组列表：两种可选样式
    切换方式（改 #group-content 的 class）：
@@ -121,7 +119,7 @@ body .group-list--soft .group-item {
   border: none !important;
   border-bottom: none !important;
   background-image: none !important;
-  transition: background .18s ease, color .18s ease;
+  transition: background 0.16s ease-out, color 0.16s ease-out;
 }
 body .group-list--solid .group-item::before,
 body .group-list--solid .group-item::after,
@@ -132,7 +130,7 @@ body .group-list--soft .group-content-plan-count i { display: none !important; }
 
 /* ---------- 方向 02：黑色选中卡片 ---------- */
 body .group-list--solid .group-item {
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   padding: 13px 14px !important;
   gap: 10px;
 }
@@ -157,7 +155,7 @@ body .group-list--solid .group-item.group-active .group-content-plan-count-num {
 /* ---------- 方向 01：轻量侧栏 ---------- */
 body .group-list--soft { gap: 2px; }
 body .group-list--soft .group-item {
-  border-radius: 11px !important;
+  border-radius: 12px !important;
   padding: 12px 12px !important;
   gap: 10px;
 }
@@ -177,7 +175,7 @@ body .group-list--soft .group-item h5::before {
   background: var(--ec-blue, #0071E3);
   flex: 0 0 auto;
   opacity: 0;
-  transition: opacity .18s ease;
+  transition: opacity 0.16s ease-out;
 }
 body .group-list--soft .group-item .group-content-plan-count {
   background: transparent !important;
@@ -332,18 +330,34 @@ body .search-container .search-input {
   height: 38px;
   padding: 0 14px 0 36px;
   border: none !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   background: #F5F5F7 !important;
   font-size: 14px;
   color: #1D1D1F;
-  outline: none;
   box-shadow: none;
-  transition: background .15s ease, box-shadow .15s ease;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out;
 }
 body .search-container .search-input::placeholder { color: #9A9AA0; }
+/* 焦点光环：默认画在 input 上（数据空间搜索 .workspace-search 的胶囊就是 input 本身） */
 body .search-container .search-input:focus {
   background: #FFFFFF !important;
   box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px #0071E3;
+}
+/* 方案搜索：胶囊与焦点环画在 .plan-search 容器上，input 透明、不再自己画一层 */
+body .plan-search {
+  background: #F5F5F7;
+  border-radius: 12px;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out;
+}
+body .plan-search .search-input,
+body .plan-search .search-input:focus { background: transparent !important; border-radius: 12px !important; }
+body .plan-search:has(.search-input:focus) {
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, .14), inset 0 0 0 1px #0071E3;
+}
+body .plan-search .search-input:focus,
+body .wb-side .group-tools .search-container .search-input:focus {
+  box-shadow: none;
 }
 body .search-container .search-icon {
   display: block !important;
@@ -435,6 +449,27 @@ body .wb-side > .group-head { padding-left: 8px !important; padding-right: 8px !
 /* ============================================================
    侧栏顶部：搜索 + 新建按钮一行
    ============================================================ */
+/* 2026-12-07 合并 group-add-btn 的 4 条重复声明（原 452/499/538/558），尺寸统一 38 */
+body .wb-side .group-add-btn {
+  flex: 0 0 auto;
+  width: 38px;
+  min-width: 38px;
+  max-width: 38px;
+  height: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #0071E3;
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: background 0.16s ease-out;
+}
+body .wb-side .group-add-btn:hover { background: #0077ED; }
+body .wb-side .group-add-btn:focus-visible { outline: 2px solid #0071E3; outline-offset: 2px; }
+body .wb-side .group-add-btn .bi { font-size: 15px; margin: 0 !important; }
 body .wb-side > .group-tools {
   display: flex;
   align-items: center;
@@ -448,18 +483,6 @@ body .wb-side > .group-tools .group-search {
   margin: 0 !important;
 }
 body .wb-side > .group-tools .search-input { width: 100% !important; }
-body .wb-side .group-add-btn {
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  padding: 0 !important;
-  border-radius: 50% !important;
-}
-body .wb-side .group-add-btn .bi {
-  font-size: 16px;
-  margin: 0 !important;
-}
 /* ============================================================
    侧栏搜索 + 新建：合并成一个整体控件
    ============================================================ */
@@ -477,7 +500,7 @@ body .wb-side .group-tools .search-container {
   padding-right: 4px;
   background: #F5F5F7;
   border-radius: 12px;
-  transition: background .15s ease, box-shadow .15s ease;
+  transition: background 0.16s ease-out, box-shadow 0.16s ease-out;
 }
 body .wb-side .group-tools .search-container:has(.search-input:focus) {
   background: #FFFFFF;
@@ -490,32 +513,11 @@ body .wb-side .group-tools .search-container .search-input {
   padding: 0 6px 0 0 !important;
   background: transparent !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   font-size: 14px;
 }
-body .wb-side .group-tools .search-container .search-input:focus { box-shadow: none !important; }
 body .wb-side .group-tools .search-container .search-icon { left: 12px; }
 body .wb-side .group-tools .search-container .search-clear { right: 42px; }
 
-body .wb-side .group-add-btn {
-  flex: 0 0 auto;
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 32px !important;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: #0071E3;
-  cursor: pointer;
-  transition: background .15s ease;
-}
-body .wb-side .group-add-btn:hover { background: #E8E8ED; }
-body .wb-side .group-add-btn:focus-visible { outline: 2px solid #0071E3; outline-offset: 1px; }
-body .wb-side .group-add-btn .bi { font-size: 16px; margin: 0 !important; }
 /* 清除按钮与＋之间留 4px，避免贴在一起 */
 body .wb-side .group-tools .search-container .search-clear { right: 46px !important; }
 body .wb-side .group-tools .search-container .search-input { padding-right: 28px !important; }
@@ -537,27 +539,6 @@ body .wb-side .group-tools .search-container {
 body .wb-side .group-tools .search-container .search-clear { right: 8px !important; }
 body .wb-side .group-tools .search-container .search-input { padding-right: 28px !important; }
 
-body .wb-side .group-add-btn {
-  flex: 0 0 auto;
-  width: 32px !important;
-  min-width: 32px !important;
-  height: 32px !important;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 50%;
-  background: #0071E3;
-  color: #FFFFFF;
-  cursor: pointer;
-  transition: background .15s ease;
-}
-body .wb-side .group-add-btn:hover { background: #0077ED; }
-body .wb-side .group-add-btn:focus-visible { outline: 2px solid #0071E3; outline-offset: 2px; }
-body .wb-side .group-add-btn .bi { font-size: 15px; margin: 0 !important; }
-/* 新建按钮尺寸锁定 32px */
-body .wb-side .group-add-btn { width: 32px !important; min-width: 32px !important; max-width: 32px !important; height: 32px !important; }
 /* 搜索容器允许收缩，避免把＋挤出侧栏 */
 body .wb-side .group-tools .search-container { flex: 1 1 0 !important; min-width: 0 !important; }
 body .wb-side .group-tools .search-container .search-input { min-width: 0 !important; }
@@ -631,7 +612,7 @@ body .plan-toolbar-selection .plan-back-link {
 body .plan-toolbar-selection .plan-back-link:hover { color: #1D1D1F; }
 body .plan-toolbar-selection .plan-selected-count { font-size: 13px; color: #1D1D1F; }
 body .plan-toolbar-selection .ui-btn-link { color: #0071E3; }
-body .plan-toolbar-selection .ui-btn-link:disabled { color: #B0B0B5; }
+body .plan-toolbar-selection .ui-btn-link:disabled { color: var(--ec-ink-disabled); }
 
 /* 默认不显示卡片复选；进入选择模式后显示 */
 body:not(.is-selection-mode) .plan-select-label { display: none !important; }
@@ -658,7 +639,7 @@ body .plan-toolbar-selection #plan-summary-btn { height: 30px; }
    方案卡：三列指标 + 文字操作（2026-12-05）
    ============================================================ */
 body .plan-toolbar { margin-bottom: 20px !important; }
-body .plan-item { padding: 24px 24px 18px !important; gap: 0 !important; min-height: 250px; }
+body .plan-item { padding: 20px 20px 18px !important; gap: 0 !important; min-height: 250px; }
 body .plan-item-header { margin: 0 0 6px !important; }
 body .plan-item-description { margin: 0 0 10px !important; min-height: 20px; }
 
@@ -666,7 +647,7 @@ body .plan-card-metrics {
   margin-top: auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
   padding: 12px 0 16px;
   align-items: end;
 }
@@ -765,7 +746,7 @@ body .plan-item-actions .plan-action-text.is-danger:focus-visible {
 }
 body .plan-item-actions .plan-action-text:focus-visible {
   outline: 2px solid #0071E3;
-  outline-offset: 3px;
+  outline-offset: 2px;
   border-radius: 4px;
 }
 /* ============================================================
@@ -779,7 +760,7 @@ body { overflow: hidden !important; }
 body .wb-layout {
   height: 100%;
   align-items: stretch !important;
-  padding: 28px 48px 0 !important;
+  padding: 28px 0 0 !important;
   overflow: hidden;
 }
 body .wb-side {
@@ -886,7 +867,7 @@ body .wb-side > #group-content::-webkit-scrollbar {
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #F5F5F7;
   color: #86868B;
 }
@@ -895,7 +876,6 @@ body .wb-side > #group-content::-webkit-scrollbar {
   flex: 1 1 auto;
   min-width: 0;
   border: none;
-  outline: none;
   background: transparent;
   font-family: inherit;
   font-size: 12px;
@@ -960,40 +940,8 @@ body.wb-head-compact.wb-searching #plan-content {
 }
 /* ============================================================
    数据空间：顶部切换器 + 管理面板重写（2026-12-06）
+   （.workspace-switcher / .ws-dot / .ws-chevron 已移到 ui.css 共享顶栏层，三页统一样式）
    ============================================================ */
-body .workspace-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px 0 11px;
-  border: none;
-  border-radius: 999px;
-  background: #F5F5F7;
-  color: #1D1D1F;
-  font-family: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background .15s ease;
-}
-body .workspace-switcher:hover { background: #E8E8ED; }
-body .workspace-switcher:focus-visible { outline: 2px solid #0071E3; outline-offset: 2px; }
-body .workspace-switcher .ws-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #0071E3;
-  flex: 0 0 auto;
-}
-body .workspace-switcher .ws-chevron {
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid #86868B;
-  border-bottom: 1.5px solid #86868B;
-  transform: rotate(45deg) translateY(-2px);
-  margin-left: 1px;
-  flex: 0 0 auto;
-}
 body #current-workspace-name {
   max-width: 220px;
   overflow: hidden;
@@ -1043,7 +991,7 @@ body .workspace-note {
   gap: 9px;
   margin-top: 20px;
   padding: 11px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #F5F5F7;
   color: #6E6E73;
   font-size: 12px;
@@ -1055,17 +1003,17 @@ body .workspace-search { width: min(360px, 100%) !important; margin: 22px 0 6px 
 body .workspace-table { border: none !important; }
 body .workspace-table thead th {
   padding: 10px 10px !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   border-bottom: 1px solid var(--ec-line) !important;
 }
 body .workspace-table tbody td {
   padding: 16px 10px !important;
   border-bottom: 1px solid var(--ec-line-soft) !important;
-  font-size: 13px !important;
+  font-size: 14px !important;
 }
 body .workspace-table tbody tr.is-current td { background: #F5F5F7 !important; }
-body .workspace-table tbody tr.is-current td:first-child { border-radius: 10px 0 0 10px; }
-body .workspace-table tbody tr.is-current td:last-child { border-radius: 0 10px 10px 0; }
+body .workspace-table tbody tr.is-current td:first-child { border-radius: 8px 0 0 8px; }
+body .workspace-table tbody tr.is-current td:last-child { border-radius: 0 8px 8px 0; }
 body .ws-name-row { display: flex; align-items: center; gap: 8px; }
 body .ws-name { font-size: 15px; font-weight: 600; color: var(--ec-ink); }
 body .ws-current-badge {
@@ -1103,7 +1051,7 @@ body .workspace-switcher .ws-chevron { transform: rotate(45deg); margin-top: 0; 
 body #workspace-container {
   top: 80px !important;
   bottom: 32px !important;
-  border-radius: 20px !important;
+  border-radius: 12px !important;
 }
 
 /* 操作列：td 保持 table-cell，内部 div 做 flex，保证与行等高 */
@@ -1135,7 +1083,7 @@ body #workspace-container {
   top: 80px !important;
   bottom: 32px !important;
   padding: 0 !important;
-  border-radius: 20px !important;
+  border-radius: 12px !important;
   overflow: hidden !important;
   z-index: 60 !important;
 }
@@ -1169,7 +1117,7 @@ body .workspace-stats {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   background: #F5F5F7;
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 15px 20px;
   margin-top: 18px;
 }
@@ -1231,17 +1179,16 @@ body .workspace-body .workspace-table thead th {
   background: #FFFFFF !important;
 }
 /* 空间切换器：去掉箭头，名称垂直居中 */
-body .workspace-switcher { padding: 0 13px 0 11px; gap: 7px; }
 body #current-workspace-name {
   display: inline-block !important;
-  height: 32px !important;
-  line-height: 32px !important;
+  height: 30px !important;
+  line-height: 30px !important;
   padding: 0 !important;
   vertical-align: middle;
 }
 /* 覆盖旧的 line-height:1 !important，真正让文字行盒居中 */
 body .workspace-switcher #current-workspace-name {
-  line-height: 32px !important;
+  line-height: 30px !important;
 }
 /* 数据空间列表表头居中 */
 body .workspace-table thead th,
@@ -1251,3 +1198,12 @@ body .workspace-table thead th:nth-child(1),
 body .workspace-table thead th:nth-child(2),
 body .workspace-table thead th:nth-child(3) { text-align: left !important; }
 body .workspace-table thead th:nth-child(4) { text-align: right !important; }
+
+/* t67 工作台页级空态：t66 把标题/说明包进 .wb-empty-main */
+.wb-empty-main {
+  display: block;
+  max-width: 520px;
+}
+
+/* t74：导出数据移到左侧栏底部，贴底留白 */
+.wb-side-export { margin-top: auto; padding: 16px 12px; }

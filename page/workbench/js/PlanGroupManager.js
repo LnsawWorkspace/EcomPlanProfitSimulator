@@ -574,7 +574,7 @@ class PlanGroupManager {
 			let group;
 
 			// 验证名称是否重复
-			const name = this.#elements.workspaceNameInput.value.trim();
+			const name = groupName; // 查重必须用组名输入框，不能读数据空间输入框
 			const isNameExists = await this.#Repository_PlanGroup.isPlanGroupNameExists(
 				name,
 				this.#openEditModalType === 'modify' ? this.#workbenchData.currentPlanGroup.id : null
