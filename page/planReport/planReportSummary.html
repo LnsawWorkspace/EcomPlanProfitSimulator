@@ -2,300 +2,382 @@
 <html lang="zh-CN">
 
 <head>
+    <script>
+        var _hmt = _hmt || [];
+        (function () {
+            var hm = document.createElement("script");
+            hm.src = "https://hm.baidu.com/hm.js?1e33d8e2b14ab52956c65a4780956f07";
+            var s = document.getElementsByTagName("script")[0];
+            s.parentNode.insertBefore(hm, s);
+        })();
+    </script>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>全场景单品推演-汇总报告</title>
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
-        crossorigin="anonymous">
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-        crossorigin="anonymous">
-    <!-- 公共样式 -->
+    <link rel="canonical" href="https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html">
+    <meta name="description" content="全场景单品利润沙盘推演工具，支持电商/直播/外卖/零售，自定义成本拆解、全周期边界测算，算清每一步经营选择的真实代价。">
+    <title>全场景单品推演 - 汇总报告</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css">
+    <link rel="stylesheet" href="../ui/ui.css">
+    <link rel="stylesheet" href="../ui/ui-icons.css">
     <link rel="stylesheet" href="../public.css">
-    <!-- 自定义样式 -->
     <link rel="stylesheet" href="./css/planReport.css">
-    <style>
-        .summary-table th,
-        .summary-table td {
-            white-space: nowrap;
-        }
-        .summary-plan-chip {
-            display: inline-block;
-            padding: 2px 8px;
-            margin: 2px 4px 2px 0;
-            border-radius: 10px;
-            background: #eef3ff;
-            color: #3355aa;
-            font-size: 12px;
-        }
-        .summary-note {
-            font-size: 13px;
-            color: #666;
-        }
-    </style>
+    <link rel="stylesheet" href="./css/planReport-b1.css">
 </head>
 
 <body>
-    <!-- 头部 -->
-    <header class="header">
-        <div class="container report-container header-content">
-            <h1 class="header-title">汇总报告</h1>
-            <p class="header-subtitle main-title" id="summarySubtitle">--</p>
+    <header class="appbar">
+        <a class="appbar-brand" href="../workbench/workbench.html" title="返回工作台">
+            <span class="brand-mark">ec</span>
+            <span class="brand-name">全场景单品推演</span>
+        </a>
+        <nav class="appbar-nav">
+            <a class="appbar-link" href="../workbench/workbench.html">工作台</a>
+            <a class="appbar-link active" aria-current="page">报告</a>
+        </nav>
+        <div class="appbar-spacer"></div>
+        <div class="appbar-actions">
+            <a class="workspace-switcher" href="../workbench/workbench.html" title="回到工作台切换数据空间">
+                <span class="ws-dot"></span>
+                <span id="current-workspace-name">默认工作区</span>
+            </a>
+            <a class="ui-btn ui-btn-ghost ui-btn-sm" href="../workbench/workbench.html?help=1">帮助</a>
         </div>
     </header>
 
-    <main class="container report-container py-4">
-        <!-- 汇总说明 -->
-        <div class="data-card">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">汇总范围</h4>
-                </div>
-                <div class="card-actions">
-                    <button class="btn btn-outline-secondary btn-sm" id="backToWorkbenchBtn">
-                        <i class="bi bi-arrow-left me-1"></i> 回工作台
-                    </button>
+    <main class="rp-page">
+        <div class="rp-page-inner">
+            <div class="rp-crumbs main-title" id="summaryCrumbs"></div>
+            <div class="rp-title-row">
+                <h1 id="summary-title">汇总报告</h1>
+                <div class="rp-actions">
+                    <a class="rp-btn rp-btn-ghost" href="../workbench/workbench.html">返回工作台</a>
                 </div>
             </div>
-            <div class="p-3">
-                <div id="summaryPlans" class="mb-2">--</div>
-                <div class="summary-note">
-                    说明：绝对量（单量/金额/成本/利润/损失）为各方案<strong>直接相加</strong>；率指标按加权计算（如利润率 = 利润合计 ÷ 收入合计），不是各方案率的平均。
-                    固定支出按各方案分别计入，若多个方案共用同一笔固定费用，加总后会重复，请留意。
-                </div>
-            </div>
-        </div>
+            <div id="summarySubtitle" class="rp-card-meta" style="display:block;margin:-6px 0 18px;">--</div>
 
-        <!-- 统计卡片 -->
-        <div class="stats-container">
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalOrderCount">--</div>
-                <div class="stat-label">付款单量</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalValidOrderCount">--</div>
-                <div class="stat-label">有效单量</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalGMV">--</div>
-                <div class="stat-label">付款金额</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalSaleAmount">--</div>
-                <div class="stat-label">销售额</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalRevenue">--</div>
-                <div class="stat-label">收入</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalAdvertisingMoney">--</div>
-                <div class="stat-label">广告费</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalCost">--</div>
-                <div class="stat-label">总成本</div>
-            </div>
-            <div class="stat-card left-border positive">
-                <div class="stat-value positive" id="totalProfit">--</div>
-                <div class="stat-label">利润</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalROI_Advertising">--</div>
-                <div class="stat-label">推广回报率</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalROI_Business">--</div>
-                <div class="stat-label">成本利润率</div>
-            </div>
-            <div class="stat-card left-border primary">
-                <div class="stat-value primary" id="totalProfit_Per">--</div>
-                <div class="stat-label">利润率</div>
-            </div>
-            <div class="stat-card left-border negative">
-                <div class="stat-value negative" id="totalRefundCost">--</div>
-                <div class="stat-label">成本损失</div>
-            </div>
-            <div class="stat-card left-border negative">
-                <div class="stat-value negative" id="totalRefundProfit">--</div>
-                <div class="stat-label">利润损失</div>
-            </div>
-        </div>
+            <!-- 汇总范围（多方案独有） -->
+            <h2 class="rp-section-title">汇总范围</h2>
+            <section class="rp-card">
+                <div class="rp-card-head"><h2>参与汇总的方案</h2><span class="rp-card-meta" id="summaryPlanCount">--</span></div>
+                <div class="rp-group-list" id="summaryPlans"></div>
+                <div class="rp-card-meta" style="display:block;margin-top:10px;line-height:1.7;">
+                    绝对量（单量 / 金额 / 成本 / 利润 / 损失）为各方案直接相加；比率按加权计算（如利润率 = 利润合计 ÷ 收入合计），不是各方案比率的平均。
+                    固定支出按各方案分别计入，若多个方案共用同一笔固定费用，加总后会重复。
+                </div>
+            </section>
 
-        <!-- 收入-利润瀑布图（汇总） -->
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">收入-利润瀑布图（汇总）</h4>
+            <!-- 收入与利润 -->
+            <h2 class="rp-section-title">收入与利润</h2>
+            <section class="rp-mains">
+                <div class="rp-state-loading" id="summary-loading">正在计算…</div>
+                <div class="rp-main-card">
+                    <div class="rp-main-top"><span class="rp-eyebrow">收入</span></div>
+                    <div class="rp-main-value">¥<span id="totalRevenue">--</span></div>
+                    <div class="rp-main-subs">
+                        <span>销售额（含税）<b>¥<span id="totalSaleAmount">--</span></b></span>
+                        <span>付款金额<b>¥<span id="totalGMV">--</span></b></span>
+                    </div>
                 </div>
-            </div>
-            <div class="card-body row">
-                <div class="col-lg-12">
-                    <svg id="revenueAndCostWaterfallChart" style="width:100%;height:auto;"></svg>
+                <div class="rp-main-card">
+                    <div class="rp-main-top"><span class="rp-eyebrow">总成本</span></div>
+                    <div class="rp-main-value">¥<span id="totalCost">--</span></div>
+                    <div class="rp-main-subs">
+                        <span>商品成本<b>¥<span id="summaryGoodsCost">--</span></b></span>
+                        <span>推广成本<b>¥<span id="totalAdvertisingMoney">--</span></b></span>
+                    </div>
                 </div>
-            </div>
-        </div>
+                <div class="rp-main-card is-profit" id="profit-card">
+                    <div class="rp-main-top"><span class="rp-eyebrow">利润</span><span class="rp-main-badge" id="profit-state">—</span></div>
+                    <div class="rp-main-value" id="totalProfit">--</div>
+                    <div class="rp-main-subs">
+                        <span>利润率<b id="totalProfit_Per">--</b></span>
+                        <span>成本利润率<b id="totalROI_Business">--</b></span>
+                    </div>
+                </div>
+            </section>
 
-        <!-- 成本分析：矩形图样式与单方案报告一致 -->
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">成本分析</h4>
+            <!-- 收入漏斗与关键效率 -->
+            <h2 class="rp-section-title">收入漏斗与关键效率</h2>
+            <section class="rp-row2">
+                <div class="rp-card rp-funnel-card">
+                    <div class="rp-card-head"><h2>收入漏斗</h2><span class="rp-card-meta">从付款到收入</span></div>
+                    <div class="rp-funnel-stages">
+                        <div class="rp-stage is-payment">
+                            <div class="rp-stage-tag">01 · 付款</div>
+                            <div class="rp-stage-metrics">
+                                <div><span>付款单量</span><b id="totalOrderCount">--</b></div>
+                                <div><span>付款金额</span><b>¥<span id="funnelGmv">--</span></b></div>
+                            </div>
+                            <div class="rp-stage-note">退款前</div>
+                        </div>
+                        <div class="rp-stage-arrow"><span>总退款率 <em id="funnelRefundRate">--</em></span><i></i></div>
+                        <div class="rp-stage is-refund">
+                            <div class="rp-stage-tag">02 · 退款后</div>
+                            <div class="rp-stage-metrics">
+                                <div><span>有效单量</span><b id="totalValidOrderCount">--</b></div>
+                                <div><span>销售额（含税）</span><b>¥<span id="funnelSaleAmount">--</span></b></div>
+                            </div>
+                            <div class="rp-stage-note">减去售前 + 售中 + 售后</div>
+                        </div>
+                        <div class="rp-stage-arrow"><span>价税分离 <em id="funnelTaxRate">--</em></span><i></i></div>
+                        <div class="rp-stage is-income">
+                            <div class="rp-stage-tag">03 · 收入</div>
+                            <div class="rp-stage-metrics">
+                                <div class="rp-stage-main"><span>收入（不含税）</span><b>¥<span id="funnelRevenue">--</span></b></div>
+                            </div>
+                            <div class="rp-stage-note">销售额 ÷（1 + 销项税率）</div>
+                        </div>
+                    </div>
+                    <div class="rp-equation">
+                        <span>收入 <b>¥<span id="eqRevenue">--</span></b></span><em>−</em>
+                        <span>总成本 <b>¥<span id="eqCost">--</span></b></span><em>=</em>
+                        <span>利润 <b id="eqProfit" class="neg">--</b></span>
+                    </div>
                 </div>
-            </div>
-            <div class="card-body row">
-                <div class="col-lg-6">
-                    <div id="summaryCostTreemap" class="chart-container"></div>
-                </div>
-                <div class="col-lg-6">
-                    <div id="summaryRefundTreemap" class="chart-container"></div>
-                </div>
-            </div>
-        </div>
 
-        <!-- 按方案组小计 -->
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">按方案组小计</h4>
+                <div class="rp-card rp-efficiency-card">
+                    <div class="rp-card-head"><h2>关键效率</h2><span class="rp-card-meta"></span></div>
+                    <div class="rp-gauge-pair">
+                        <div class="rp-gauge-item">
+                            <div class="rp-gauge rp-gauge-sm" id="profitRateGauge"><div class="rp-gauge-inner"><b id="gaugeProfitRate">--</b></div></div>
+                            <div class="rp-gauge-label">利润率</div>
+                        </div>
+                        <div class="rp-gauge-item">
+                            <div class="rp-gauge rp-gauge-sm" id="costProfitRateGauge"><div class="rp-gauge-inner"><b id="gaugeCostProfitRate">--</b></div></div>
+                            <div class="rp-gauge-label">成本利润率</div>
+                        </div>
+                    </div>
+                    <div class="rp-meter-list">
+                        <div class="rp-meter-row"><span>有效单量率</span><div class="rp-meter"><i data-meter="effectiveOrderRate"></i></div><b id="effectiveOrderRate">--</b></div>
+                        <div class="rp-meter-row"><span>退款率</span><div class="rp-meter"><i data-meter="refundRate"></i></div><b id="keyRefundRate">--</b></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 广告与退款 -->
+            <h2 class="rp-section-title">广告、退款与税务</h2>
+            <section class="rp-row3">
+                <div class="rp-card">
+                    <div class="rp-card-head"><h2>广告与投放</h2><span class="rp-card-meta">各方案合计</span></div>
+                    <div class="rp-group-list">
+                        <div class="rp-group-row"><span>广告费</span><b>¥<span id="adCostTotal">--</span></b></div>
+                        <div class="rp-group-row"><span>推广回报率</span><b id="totalROI_Advertising">--</b></div>
+                        <div class="rp-group-row"><span>广告费占收入</span><b id="adCostRatio">--</b></div>
+                    </div>
+                </div>
+                <div class="rp-card">
+                    <div class="rp-card-head"><h2>退款影响</h2><span class="rp-card-meta"></span></div>
+                    <div class="rp-group-list">
+                        <div class="rp-group-row"><span>退款损失</span><b class="neg">¥<span id="totalRefundCost">--</span></b></div>
+                        <div class="rp-group-row"><span>利润损失</span><b class="neg">¥<span id="totalRefundProfit">--</span></b></div>
+                        <div class="rp-group-row"><span>退款率</span><b id="refundRateText">--</b></div>
+                        <div class="rp-group-row"><span>有效单量</span><b><span id="refundEffOrders">--</span> / <span id="refundGrossOrders">--</span></b></div>
+                    </div>
+                </div>
+                <div class="rp-card">
+                    <div class="rp-card-head"><h2>增值税</h2><span class="rp-card-meta">合计</span></div>
+                    <div class="rp-group-list">
+                        <div class="rp-group-row"><span>销项税</span><b>¥<span id="vatOutput">--</span></b></div>
+                        <div class="rp-group-row"><span>进项税</span><b>¥<span id="vatInput">--</span></b></div>
+                        <div class="rp-group-row"><span>视同销售补税</span><b>¥<span id="vatDeemed">--</span></b></div>
+                        <div class="rp-group-row"><span>应纳增值税</span><b>¥<span id="vatPayable">--</span></b></div>
+                    </div>
+                </div>
+                <div class="rp-card">
+                    <div class="rp-card-head"><h2>企业所得税</h2><span class="rp-card-meta">公司层面合计</span></div>
+                    <div class="rp-tax-scenario">
+                        <div class="rp-tax-head"><span>15% 口径</span><b>调增 ¥<span id="ext_roi_15">--</span></b></div>
+                        <div class="rp-tax-line"><span>调增后应纳税所得额</span><b>¥<span id="taxable_15">--</span></b></div>
+                        <div class="rp-tax-line"><span>所得税参考</span><b>¥<span id="tax_15">--</span></b></div>
+                    </div>
+                    <div class="rp-tax-scenario">
+                        <div class="rp-tax-head"><span>30% 口径</span><b>调增 ¥<span id="ext_roi_30">--</span></b></div>
+                        <div class="rp-tax-line"><span>调增后应纳税所得额</span><b>¥<span id="taxable_30">--</span></b></div>
+                        <div class="rp-tax-line"><span>所得税参考</span><b>¥<span id="tax_30">--</span></b></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 成本结构与瀑布图 -->
+            <h2 class="rp-section-title">成本结构与瀑布图</h2>
+            <div class="rp-chart-pair">
+                <section class="rp-card">
+                    <div class="rp-card-head">
+                        <h2>收入 - 利润瀑布图</h2>
+                        <span class="rp-card-meta">各方案合计</span>
+                    </div>
+                    <div class="rp-chart rp-horizontal-waterfall-chart">
+                        <svg id="revenueAndCostWaterfallChart" role="img" aria-label="收入-利润瀑布图"></svg>
+                    </div>
+                </section>
+
+                <section class="rp-card">
+                    <div class="rp-card-head">
+                        <h2>成本结构</h2>
+                        <div class="rp-segmented" id="treemap-tabs" role="tablist" aria-label="成本结构">
+                            <button type="button" class="is-active" role="tab" aria-selected="true" tabindex="0" data-treemap-tab="cost">成本结构</button>
+                            <button type="button" role="tab" aria-selected="false" tabindex="-1" data-treemap-tab="refund">退款损失</button>
+                        </div>
+                    </div>
+                    <div class="rp-cost-lists">
+                        <div id="costStructureList" class="rp-cost-list" role="tabpanel"></div>
+                        <div id="refundCostStructureList" class="rp-cost-list u-hidden" role="tabpanel"></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 按方案组小计（多方案独有） -->
+            <h2 class="rp-section-title">按方案组小计</h2>
+            <div class="rp-tables">
+                <div class="data-card">
+                    <div class="card-header">
+                        <div class="card-title-wrapper">
+                            <div class="card-icon"><i class="bi bi-collection"></i></div>
+                            <h4 class="card-title">方案组</h4>
+                        </div>
+                    </div>
+                    <div class="card-body-table">
+                        <table class="data-table" id="summaryGroupTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">方案组</th>
+                                    <th class="text-end">方案数</th>
+                                    <th class="text-end">付款单量</th>
+                                    <th class="text-end">收入</th>
+                                    <th class="text-end">总成本</th>
+                                    <th class="text-end">利润</th>
+                                    <th class="text-end">利润率</th>
+                                    <th class="text-end">成本利润率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryGroupBody"></tbody>
+                            <tfoot id="summaryGroupFoot"></tfoot>
+                        </table>
+                    </div>
                 </div>
             </div>
-            <div class="table-responsive p-2">
-                <table class="table table-sm table-hover summary-table">
-                    <thead>
-                        <tr>
-                            <th>方案组</th>
-                            <th class="text-end">方案数</th>
-                            <th class="text-end">付款单量</th>
-                            <th class="text-end">收入</th>
-                            <th class="text-end">总成本</th>
-                            <th class="text-end">利润</th>
-                            <th class="text-end">利润率</th>
-                            <th class="text-end">成本利润率</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryGroupBody"></tbody>
-                    <tfoot id="summaryGroupFoot"></tfoot>
-                </table>
-            </div>
-        </div>
 
-        <!-- 方案明细 -->
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">按方案明细</h4>
+            <!-- 按方案明细（多方案独有） -->
+            <h2 class="rp-section-title">按方案明细</h2>
+            <div class="rp-tables">
+                <div class="data-card">
+                    <div class="card-header">
+                        <div class="card-title-wrapper">
+                            <div class="card-icon"><i class="bi bi-list-check"></i></div>
+                            <h4 class="card-title">方案</h4>
+                        </div>
+                    </div>
+                    <div class="card-body-table">
+                        <table class="data-table" id="summaryPlanTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">方案</th>
+                                    <th class="text-start">方案组</th>
+                                    <th class="text-end">付款单量</th>
+                                    <th class="text-end">收入</th>
+                                    <th class="text-end">广告费</th>
+                                    <th class="text-end">总成本</th>
+                                    <th class="text-end">利润</th>
+                                    <th class="text-end">利润率</th>
+                                    <th class="text-end">成本利润率</th>
+                                    <th class="text-end">推广回报率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryPlanBody"></tbody>
+                            <tfoot id="summaryPlanFoot"></tfoot>
+                        </table>
+                    </div>
                 </div>
             </div>
-            <div class="table-responsive p-2">
-                <table class="table table-sm table-hover summary-table">
-                    <thead>
-                        <tr>
-                            <th>方案</th>
-                            <th>方案组</th>
-                            <th class="text-end">付款单量</th>
-                            <th class="text-end">收入</th>
-                            <th class="text-end">广告费</th>
-                            <th class="text-end">总成本</th>
-                            <th class="text-end">利润</th>
-                            <th class="text-end">利润率</th>
-                            <th class="text-end">成本利润率</th>
-                            <th class="text-end">推广回报率</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryPlanBody"></tbody>
-                    <tfoot id="summaryPlanFoot"></tfoot>
-                </table>
-            </div>
-        </div>
 
-        <!-- 明细表（跨方案按名称合并） -->
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">商品成本明细（汇总）</h4>
+            <!-- 明细表 -->
+            <h2 class="rp-section-title">明细表</h2>
+            <div class="rp-tables">
+                <div class="data-card">
+                    <div class="card-header">
+                        <div class="card-title-wrapper">
+                            <div class="card-icon"><i class="bi bi-box-seam"></i></div>
+                            <h4 class="card-title">商品成本明细</h4>
+                        </div>
+                    </div>
+                    <div class="card-body-table">
+                        <table class="data-table" id="summaryGoodsTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">名称</th>
+                                    <th class="text-end">有效成本</th>
+                                    <th class="text-end">销售成本</th>
+                                    <th class="text-end">退款损失</th>
+                                    <th class="th-split">退款损失占比（售前・售中・售后）</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryGoodsBody"></tbody>
+                            <tfoot id="summaryGoodsFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="data-card">
+                    <div class="card-header">
+                        <div class="card-title-wrapper">
+                            <div class="card-icon"><i class="bi bi-gift"></i></div>
+                            <h4 class="card-title">赠品成本明细</h4>
+                        </div>
+                    </div>
+                    <div class="card-body-table">
+                        <table class="data-table" id="summaryGiftTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">名称</th>
+                                    <th class="text-end">有效成本</th>
+                                    <th class="text-end">销售成本</th>
+                                    <th class="text-end">退款损失</th>
+                                    <th class="th-split">退款损失占比（售前・售中・售后）</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryGiftBody"></tbody>
+                            <tfoot id="summaryGiftFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="data-card">
+                    <div class="card-header">
+                        <div class="card-title-wrapper">
+                            <div class="card-icon"><i class="bi bi-wallet"></i></div>
+                            <h4 class="card-title">运营成本明细</h4>
+                        </div>
+                    </div>
+                    <div class="card-body-table">
+                        <table class="data-table" id="summaryExpenseTable">
+                            <thead>
+                                <tr>
+                                    <th class="text-start">名称</th>
+                                    <th class="text-end">有效成本</th>
+                                    <th class="text-end">销售成本</th>
+                                    <th class="text-end">退款损失</th>
+                                    <th class="th-split">退款损失占比（售前・售中・售后）</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryExpenseBody"></tbody>
+                            <tfoot id="summaryExpenseFoot"></tfoot>
+                        </table>
+                    </div>
                 </div>
             </div>
-            <div class="table-responsive p-2">
-                <table class="table table-sm summary-table">
-                    <thead>
-                        <tr>
-                            <th>商品</th>
-                            <th class="text-end">有效成本</th>
-                            <th class="text-end">退款后</th>
-                            <th class="text-end">退款损失</th>
-                            <th class="text-end">售前损失</th>
-                            <th class="text-end">售中损失</th>
-                            <th class="text-end">售后损失</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryGoodsBody"></tbody>
-                    <tfoot id="summaryGoodsFoot"></tfoot>
-                </table>
-            </div>
-        </div>
 
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">赠品成本明细（汇总）</h4>
+            <footer class="rp-card" id="report-footer">
+                <div class="rp-actions">
+                    <a class="rp-btn rp-btn-ghost" href="../workbench/workbench.html">返回工作台</a>
                 </div>
-            </div>
-            <div class="table-responsive p-2">
-                <table class="table table-sm summary-table">
-                    <thead>
-                        <tr>
-                            <th>赠品</th>
-                            <th class="text-end">有效成本</th>
-                            <th class="text-end">退款后</th>
-                            <th class="text-end">额外缴税</th>
-                            <th class="text-end">退款损失</th>
-                            <th class="text-end">售前损失</th>
-                            <th class="text-end">售中损失</th>
-                            <th class="text-end">售后损失</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryGiftBody"></tbody>
-                    <tfoot id="summaryGiftFoot"></tfoot>
-                </table>
-            </div>
+            </footer>
         </div>
-
-        <div class="data-card mt-4">
-            <div class="card-header">
-                <div class="card-title-wrapper">
-                    <h4 class="card-title">运营成本明细（汇总）</h4>
-                </div>
-            </div>
-            <div class="table-responsive p-2">
-                <table class="table table-sm summary-table">
-                    <thead>
-                        <tr>
-                            <th>支出</th>
-                            <th>类型</th>
-                            <th class="text-end">有效成本</th>
-                            <th class="text-end">退款后</th>
-                            <th class="text-end">退款损失</th>
-                            <th class="text-end">售前损失</th>
-                            <th class="text-end">售中损失</th>
-                            <th class="text-end">售后损失</th>
-                        </tr>
-                    </thead>
-                    <tbody id="summaryExpenseBody"></tbody>
-                    <tfoot id="summaryExpenseFoot"></tfoot>
-                </table>
-            </div>
-        </div>
-
     </main>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-        crossorigin="anonymous"></script>
+    <script src="../ui/ui.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js" crossorigin="anonymous"></script>
-    <!-- 自身 JS -->
     <script src="../ecomplanDebug.js"></script>
     <script type="module" src="./js/planReportSummary.js"></script>
 </body>

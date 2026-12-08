@@ -175,6 +175,7 @@ class PlanParamsManager {
         let firstInvalid = null;
         document.querySelectorAll('input[type="number"]').forEach((input) => {
             if (!input.offsetParent) return;
+            if (input.disabled) return;
             const raw = String(input.value ?? '');
             if (raw.includes('-') && isNegativeForbiddenField(input)) {
                 this.#setNumericFieldError(input, '该字段不允许负数（当前版本限制）');
@@ -186,12 +187,80 @@ class PlanParamsManager {
                 firstInvalid = firstInvalid || input;
             }
         });
+        // 必填三项：售价 > 0、单量 > 0、商品至少一条（缺任一项不允许保存）
+        const salePriceEl = document.getElementById('sale_price');
+        const saleQtyEl = document.getElementById('sale_Number');
+        const salePrice = Number(salePriceEl?.value ?? NaN);
+        const saleQty = Number(saleQtyEl?.value ?? NaN);
+        if (!Number.isFinite(salePrice) || salePrice <= 0) {
+            if (salePriceEl) this.#setNumericFieldError(salePriceEl, '售价必须大于 0');
+            firstInvalid = firstInvalid || salePriceEl;
+        }
+        if (!Number.isFinite(saleQty) || saleQty <= 0) {
+            if (saleQtyEl) this.#setNumericFieldError(saleQtyEl, '单量必须大于 0');
+            firstInvalid = firstInvalid || saleQtyEl;
+        }
+        const goodsRows = [...(document.getElementById('goodsContainer')?.querySelectorAll('tr') || [])]
+            .filter((row) => {
+                const cells = row.querySelectorAll('td');
+                return cells.length >= 4 && (cells[0].textContent || '').trim() !== '';
+            });
+        if (!goodsRows.length) {
+            this.#showToast?.error?.('至少需要一条商品信息：请先在「商品成本」里添加商品，否则无法保存', 5000);
+            document.getElementById('goodsContainer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (!firstInvalid) {
+                this.#showToast?.error?.('有必填项没填：售价、单量、商品信息', 4000);
+                return false;
+            }
+        }
+
+        // 推广：没填名称 = 没有推广，ROI 可为空；填了名称则 ROI 必须大于 0
+        const adNameEl = document.getElementById('advertising_name');
+        const adRoiEl = document.getElementById('advertising_roi');
+        if (adNameEl && adRoiEl) {
+            const hasAdName = String(adNameEl.value ?? '').trim() !== '';
+            if (hasAdName) {
+                const roi = Number(adRoiEl.value);
+                if (!Number.isFinite(roi) || roi <= 0) {
+                    this.#setNumericFieldError(adRoiEl, '填写了推广名称时，ROI 必须大于 0');
+                    firstInvalid = firstInvalid || adRoiEl;
+                }
+            } else if (adRoiEl.value !== '') {
+                adRoiEl.value = '';
+            }
+        }
+
         if (firstInvalid) {
             this.#showToast?.error?.('有字段填写不合法，请按红色提示修改后再保存', 4000);
             firstInvalid.focus();
             return false;
         }
         return true;
+    }
+
+    /**
+     * 推广区块联动：没有推广名称 = 没有推广。
+     * ROI（以及税率/回收率）一律清空并禁用，保存时推广参数存 null，
+     * 避免"名称空着但 ROI 还留着值"的半套配置。
+     */
+    #syncAdvertisingSection() {
+        const nameEl = document.getElementById('advertising_name');
+        if (!nameEl) return;
+        const hasAd = String(nameEl.value ?? '').trim() !== '';
+        const roiEl = document.getElementById('advertising_roi');
+        const relatedIds = ['advertising_rate', 'advertising_refund_bef_rec', 'advertising_refund_ing_rec', 'advertising_refund_aft_rec'];
+        if (roiEl) {
+            if (!hasAd) roiEl.value = '';
+            roiEl.disabled = !hasAd;
+            roiEl.placeholder = hasAd ? '请输入 ROI（大于 0）' : '未填写推广名称，无需 ROI';
+        }
+        relatedIds.forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.disabled = !hasAd;
+        });
+        const section = nameEl.closest('.ui-form-group, .pp-form-section, section, .u-mb-3') || nameEl.parentElement;
+        section?.classList.toggle('pp-advertising-off', !hasAd);
     }
     // 标题区吸顶：滚动后压缩成一条，保留方案名上下文
     #initStickyHead() {
@@ -470,6 +539,9 @@ class PlanParamsManager {
      * 设置事件监听
      */
     #initializeEventListeners() {
+        // 推广名称变化时同步推广区块（清空/禁用 ROI 等）
+        document.getElementById('advertising_name')?.addEventListener('input', () => this.#syncAdvertisingSection());
+        document.getElementById('advertising_name')?.addEventListener('change', () => this.#syncAdvertisingSection());
         // 用户改「类型/来源字段」时清掉上一次的字段级错误
         document.addEventListener("change", (event) => {
             const target = event.target;
@@ -501,7 +573,7 @@ class PlanParamsManager {
     }
     async #goReport() {
         // 保存后需等待落库完成再打开报告页，避免报告读到旧参数
-        const saved = await this.#saveParamsData();
+        const saved = await this.#saveParamsData({ silent: true });
         if (!saved) {
             this.#showToast.error('参数未保存成功，未打开报告页', 4000);
             return;
@@ -611,7 +683,8 @@ class PlanParamsManager {
         showParamsFatal(code);
     }
 
-    async #saveParamsData() {
+    async #saveParamsData(options = {}) {
+        const silent = options.silent === true;
         // 页面层预检（镜像 domain）——失败不发保存请求
         if (!this.#validateNumericInputsBeforeSave()) return false;
         this.#clearRowErrorMarks();
@@ -631,14 +704,12 @@ class PlanParamsManager {
 
             try {
                 await this.#repositoryPlanParams.savePlanParams(paramsData);
-                this.#showToast.success('方案参数保存成功！', 3000);
-                // 广告名 trim 后为空 = 未填写推广（显式提示，不再静默）
+                // 「保存并查看」会立刻跳转，成功提示只会闪一下，因此静默；单独保存照常提示
+                if (!silent) this.#showToast.success('方案参数保存成功！', 3000);
+                // 推广名称为空 = 没有推广：清空输入即可，不再弹提示
                 try {
                     const adNameInput = document.getElementById('advertising_name');
-                    if (adNameInput && adNameInput.value.trim() === '') {
-                        adNameInput.value = '';
-                        this.#showToast.info('未填写推广名称：本次保存不含推广信息，报告页会提示补充', 4000);
-                    }
+                    if (adNameInput && adNameInput.value.trim() === '') adNameInput.value = '';
                 } catch (e) { }
                 await this.#updatePlanSummary(paramsData);
                 this.#lastSavedAt = new Date();
@@ -1074,6 +1145,7 @@ class PlanParamsManager {
             document.getElementById("advertising_refund_ing_rec").value = Number(planParams.modelPlanParamsAdvertising.refundIngRec.times(100)).toFixed(2);
             document.getElementById("advertising_refund_aft_rec").value = Number(planParams.modelPlanParamsAdvertising.refundAftRec.times(100)).toFixed(2);
         }
+        this.#syncAdvertisingSection();
 
         // 填充物资参数（传入当前实例作为 owner，以便 loadParams 能使用类方法）
         this.#goods.loadParams(planParams.modelPlanParamsGoods || []);

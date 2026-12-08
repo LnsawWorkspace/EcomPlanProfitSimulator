@@ -291,6 +291,10 @@ class PlanReportPage {
                             const workspaceElement = document.getElementById('current-workspace-name');
                             if (workspaceElement) workspaceElement.textContent = this.#workspace.name;
                         }
+                        if (!this.#hasCompleteParams(this.#planParams)) {
+                            this.#showFatalState('incomplete-plan-params');
+                            return;
+                        }
                         this.#reportData = this.#simulationCore.runSimulation(this.#planParams);
                         const __reportDTO = this.#reportData.toSerializable();
                         console.log("可读性报表：", __reportDTO);
@@ -393,6 +397,20 @@ class PlanReportPage {
         box.appendChild(notice);
         box.hidden = false;
     }
+    /**
+     * 必填三项是否齐备：售价 > 0、单量 > 0、商品至少一条。
+     * 缺任一项时算出来的"报告"没有意义，直接进不完整态，不给看数字。
+     */
+    #hasCompleteParams(planParams) {
+        const sale = planParams?.modelPlanParamsSale;
+        const price = Number(sale?.salePrice?.toNumber?.() ?? NaN);
+        const qty = Number(sale?.payOrderQuantity?.toNumber?.() ?? NaN);
+        if (!Number.isFinite(price) || price <= 0) return false;
+        if (!Number.isFinite(qty) || qty <= 0) return false;
+        const goods = planParams?.modelPlanParamsGoods || [];
+        return Array.isArray(goods) && goods.length > 0;
+    }
+
     #showFatalState(code) {
         // 错误态不再展示「正在计算…」
         document.getElementById('report-loading')?.remove();
@@ -410,6 +428,11 @@ class PlanReportPage {
             'missing-plan-params': {
                 title: '方案参数还没填',
                 desc: '这个方案还没有保存过参数，所以暂时算不出报告。先补齐售价、目标单量和商品成本，再回来看报告。',
+                paramsAction: true,
+            },
+            'incomplete-plan-params': {
+                title: '方案参数不完整',
+                desc: '售价、目标单量和至少一条商品信息都必须填写，才会生成报告。去参数页补齐后回来即可。',
                 paramsAction: true,
             },
         };
@@ -892,7 +915,7 @@ class PlanReportPage {
         pushRows(mnPerOrder.明细, normalCells);
         // 固定支出：按方案整体计，没有退款三段；第 3/4/5 列显示 —
         pushRows(fixed.明细, (item) => `
-                        <td class="product-col"><span class="rp-cell-name">${item.费用名称}</span> <span class="rp-cell-tag">固定支出</span></td>
+                        <td class="product-col">${item.费用名称}</td>
                         <td class="text-end">${this.#tableMoney(item.费用成本)}</td>
                         <td class="text-end">—</td>
                         ${this.#tableRefundCell(null, null, null, null, "固定支出按方案整体计，无退款三段")}

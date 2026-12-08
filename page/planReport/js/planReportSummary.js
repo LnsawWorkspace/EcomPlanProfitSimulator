@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 方案汇总报告
  * URL: planReportSummary.html?workspaceId=xxx&planIds=id1,id2,...
  *
@@ -14,6 +14,8 @@ import { Repository_PlanParams } from '../../../repository/Repository_PlanParams
 import { SimulationCore } from '../../../service/SimulationCore.js';
 // 格式化层唯一入口：toFixed / toLocaleString / 千分位只在 Format.js 里出现
 import * as Format from '../../../infrastructure/utils/Format.js';
+import { showRevenueAndCostWaterfallChart } from './report/charts.js';
+import { calcVat } from './report/tax.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,11 +30,11 @@ function num(value) {
 
 /** 金额统一保留 4 位（与单方案报告页一致）；nil → 0.0000（沿袭旧行为） */
 function money(value) {
-    return Format.fmtMoney(value, { digits: 4, nil: '0.0000' });
+    return Format.fmtMoney(value, { digits: 2, nil: '0.00' });
 }
 
 function percent(value) {
-    return Format.fmtPercent(value, { digits: 4, nil: '0.0000%' });
+    return Format.fmtPercent(value, { digits: 2, nil: '0.00%' });
 }
 
 /** 分母为 0 时显示 --（与报告页一致） */
@@ -94,6 +96,17 @@ function pickNumbers(report) {
     };
 }
 
+/** 必填三项：售价 > 0、单量 > 0、商品至少一条 */
+function isParamsComplete(planParams) {
+    const sale = planParams?.modelPlanParamsSale;
+    const price = Number(sale?.salePrice?.toNumber?.() ?? NaN);
+    const qty = Number(sale?.payOrderQuantity?.toNumber?.() ?? NaN);
+    if (!Number.isFinite(price) || price <= 0) return false;
+    if (!Number.isFinite(qty) || qty <= 0) return false;
+    const goods = planParams?.modelPlanParamsGoods || [];
+    return Array.isArray(goods) && goods.length > 0;
+}
+
 async function main() {
     const urlParams = new URLSearchParams(window.location.search);
     const workspaceId = urlParams.get('workspaceId');
@@ -134,6 +147,8 @@ async function main() {
         if (!meta) { skipped.push(planId); continue; }
         const params = await repositoryPlanParams.getPlanParamsById(meta.id);
         if (!params) { skipped.push(planId); continue; }
+        // 售价 / 单量 / 商品 缺任一项的方案不参与汇总（算出来的数没有意义）
+        if (!isParamsComplete(params)) { skipped.push(planId); continue; }
         const group = await repositoryPlanGroup.getPlanGroupById(meta.groupId);
         let report;
         try {
@@ -149,6 +164,7 @@ async function main() {
             groupName: group ? group.name : '(未知方案组)',
             numbers: pickNumbers(report),
             report,
+            params,
         });
     }
 
@@ -182,57 +198,102 @@ async function main() {
 
     // 头部
     subtitle.textContent = `${workspace.name || '数据空间'} · 已汇总 ${plans.length} 个方案${skipped.length ? `（跳过 ${skipped.length} 个已删除/无效）` : ''}`;
+
+    // ---------- 汇总范围 ----------
     $('summaryPlans').innerHTML = plans
-        .map((plan) => `<span class="summary-plan-chip" title="${escapeHtml(plan.groupName)}">${escapeHtml(plan.name)}</span>`)
+        .map((plan) => '<div class="rp-group-row"><span>' + escapeHtml(plan.name) + '</span><b>' + escapeHtml(plan.groupName || '') + '</b></div>')
         .join('');
+    $('summaryPlanCount').textContent = plans.length + ' 个方案';
 
-    // 卡片
-    $('totalOrderCount').textContent = count(totals.orderCount);
-    $('totalValidOrderCount').textContent = count(totals.validCount);
-    $('totalGMV').textContent = '¥ ' + money(totals.gmv);
-    $('totalSaleAmount').textContent = '¥ ' + money(totals.saleAmount);
-    $('totalRevenue').textContent = '¥ ' + money(totals.revenue);
-    $('totalAdvertisingMoney').textContent = '¥ ' + money(totals.adCost);
-    $('totalCost').textContent = '¥ ' + money(totals.totalCost);
-    $('totalProfit').textContent = '¥ ' + money(totals.profit);
-    $('totalROI_Advertising').textContent = percentOrDash(totals.profit, totals.adCost);
-    $('totalROI_Business').textContent = percentOrDash(totals.profit, totals.totalCost);
+    // ---------- 关键比率 ----------
+    const refundRate = totals.gmv > 0 ? (1 - totals.saleAmount / totals.gmv) * 100 : 0;
+    const effectiveRate = totals.orderCount > 0 ? (totals.validCount / totals.orderCount) * 100 : 0;
+    const taxRate = totals.saleAmount > 0 ? (1 - totals.revenue / totals.saleAmount) * 100 : 0;
+
+    // ---------- 收入与利润 ----------
+    $('totalRevenue').textContent = money(totals.revenue);
+    $('totalSaleAmount').textContent = money(totals.saleAmount);
+    $('totalGMV').textContent = money(totals.gmv);
+    $('totalCost').textContent = money(totals.totalCost);
+    $('summaryGoodsCost').textContent = money(costTotals.goods + costTotals.gift);
+    $('totalAdvertisingMoney').textContent = money(totals.adCost);
+    $('totalProfit').textContent = '¥' + money(totals.profit);
     $('totalProfit_Per').textContent = percentOrDash(totals.profit, totals.revenue);
-    $('totalRefundCost').textContent = '¥ ' + money(totals.refundCost);
-    $('totalRefundProfit').textContent = '¥ ' + money(totals.refundProfit);
-    $('totalProfit').className = 'stat-value ' + (totals.profit >= 0 ? 'positive' : 'negative');
+    $('totalROI_Business').textContent = percentOrDash(totals.profit, totals.totalCost);
+    $('profit-state').textContent = totals.profit >= 0 ? '盈利' : '亏损';
+    document.getElementById('profit-card')?.classList.toggle('is-negative', totals.profit < 0);
 
-    // 方案明细表
-    const planBody = $('summaryPlanBody');
-    planBody.innerHTML = plans.map((plan) => {
-        const n = plan.numbers;
-        return `<tr>
-            <td>${escapeHtml(plan.name)}</td>
-            <td class="text-muted">${escapeHtml(plan.groupName)}</td>
-            <td class="text-end">${count(n.orderCount)}</td>
-            <td class="text-end">¥ ${money(n.revenue)}</td>
-            <td class="text-end">¥ ${money(n.adCost)}</td>
-            <td class="text-end">¥ ${money(n.totalCost)}</td>
-            <td class="text-end ${n.profit >= 0 ? '' : 'text-danger'}">¥ ${money(n.profit)}</td>
-            <td class="text-end">${percentOrDash(n.profit, n.revenue)}</td>
-            <td class="text-end">${percentOrDash(n.profit, n.totalCost)}</td>
-            <td class="text-end">${percentOrDash(n.profit, n.adCost)}</td>
-        </tr>`;
-    }).join('');
-    $('summaryPlanFoot').innerHTML = `<tr class="fw-bold">
-        <td>合计</td>
-        <td class="text-muted">${plans.length} 个方案</td>
-        <td class="text-end">${count(totals.orderCount)}</td>
-        <td class="text-end">¥ ${money(totals.revenue)}</td>
-        <td class="text-end">¥ ${money(totals.adCost)}</td>
-        <td class="text-end">¥ ${money(totals.totalCost)}</td>
-        <td class="text-end ${totals.profit >= 0 ? '' : 'text-danger'}">¥ ${money(totals.profit)}</td>
-        <td class="text-end">${percentOrDash(totals.profit, totals.revenue)}</td>
-        <td class="text-end">${percentOrDash(totals.profit, totals.totalCost)}</td>
-        <td class="text-end">${percentOrDash(totals.profit, totals.adCost)}</td>
-    </tr>`;
+    // ---------- 收入漏斗 ----------
+    $('totalOrderCount').textContent = count(totals.orderCount);
+    $('funnelGmv').textContent = money(totals.gmv);
+    $('totalValidOrderCount').textContent = count(totals.validCount);
+    $('funnelSaleAmount').textContent = money(totals.saleAmount);
+    $('funnelRevenue').textContent = money(totals.revenue);
+    $('funnelRefundRate').textContent = refundRate.toFixed(2) + '%';
+    $('funnelTaxRate').textContent = totals.saleAmount > 0 ? taxRate.toFixed(2) + '%' : '--';
+    $('eqRevenue').textContent = money(totals.revenue);
+    $('eqCost').textContent = money(totals.totalCost);
+    $('eqProfit').textContent = '¥' + money(totals.profit);
+    $('eqProfit').classList.toggle('neg', totals.profit < 0);
 
-    // 按方案组小计
+    // ---------- 关键效率 ----------
+    const profitRateValue = totals.revenue ? (totals.profit / totals.revenue) * 100 : 0;
+    const costProfitRateValue = totals.totalCost ? (totals.profit / totals.totalCost) * 100 : 0;
+    $('gaugeProfitRate').textContent = percentOrDash(totals.profit, totals.revenue);
+    $('gaugeCostProfitRate').textContent = percentOrDash(totals.profit, totals.totalCost);
+    paintGauge('profitRateGauge', profitRateValue);
+    paintGauge('costProfitRateGauge', costProfitRateValue);
+    $('effectiveOrderRate').textContent = effectiveRate.toFixed(2) + '%';
+    $('keyRefundRate').textContent = refundRate.toFixed(2) + '%';
+    paintMeter('effectiveOrderRate', effectiveRate / 100, 'positive');
+    paintMeter('refundRate', refundRate / 100, 'refund');
+
+    // ---------- 广告与退款 ----------
+    $('adCostTotal').textContent = money(totals.adCost);
+    $('totalROI_Advertising').textContent = percentOrDash(totals.profit, totals.adCost);
+    $('adCostRatio').textContent = totals.revenue ? ((totals.adCost / totals.revenue) * 100).toFixed(2) + '%' : '--';
+    $('totalRefundCost').textContent = money(totals.refundCost);
+    $('totalRefundProfit').textContent = money(totals.refundProfit);
+    $('refundRateText').textContent = refundRate.toFixed(2) + '%';
+    $('refundEffOrders').textContent = count(totals.validCount);
+    $('refundGrossOrders').textContent = count(totals.orderCount);
+
+    // ---------- 增值税与企业所得税 ----------
+    // 增值税：销项 − 进项 + 视同销售。三项都是线性可加的，逐方案取数与合计后相减结果相同。
+    const vatTotals = { output: 0, input: 0, deemed: 0 };
+    for (const plan of plans) {
+        const vat = calcVat(plan.report, plan.params?.modelPlanParamsAdvertising?.inputRate);
+        for (const key of Object.keys(vatTotals)) vatTotals[key] += num(vat[key]);
+    }
+    const vatPayable = vatTotals.output - vatTotals.input + vatTotals.deemed;
+
+    // 广告费扣除限额：按公司当年合计销售（营业）收入算一个总限额，
+    // 再用合计广告费去比，超出部分才是合计调增。
+    // 不能逐方案算调增再相加：某方案广告费低于自己的限额时，那部分额度在公司层面本可抵其他方案的超额，
+    // 逐方案 max(0, …) 会把它丢掉，导致调增被高估。
+    const adCap15 = totals.revenue * 0.15;
+    const adCap30 = totals.revenue * 0.30;
+    const adjustment15 = Math.max(0, totals.adCost - adCap15);
+    const adjustment30 = Math.max(0, totals.adCost - adCap30);
+
+    // 企业所得税：同样按公司层面，用合计应纳税所得额算一次税（亏损方案要能冲抵盈利方案）
+    const taxable15 = totals.profit + adjustment15;
+    const taxable30 = totals.profit + adjustment30;
+    const tax15 = taxable15 > 0 ? taxable15 * 0.25 : 0;
+    const tax30 = taxable30 > 0 ? taxable30 * 0.25 : 0;
+
+    $('vatOutput').textContent = money(vatTotals.output);
+    $('vatInput').textContent = money(vatTotals.input);
+    $('vatDeemed').textContent = money(vatTotals.deemed);
+    $('vatPayable').textContent = money(vatPayable);
+    $('ext_roi_15').textContent = money(adjustment15);
+    $('taxable_15').textContent = money(taxable15);
+    $('tax_15').textContent = money(tax15);
+    $('ext_roi_30').textContent = money(adjustment30);
+    $('taxable_30').textContent = money(taxable30);
+    $('tax_30').textContent = money(tax30);
+
+    // ---------- 按方案组小计 ----------
     const groupMap = new Map();
     for (const plan of plans) {
         const key = plan.groupName || '(未知方案组)';
@@ -246,24 +307,53 @@ async function main() {
     }
     const groups = [...groupMap.values()].sort((a, b) => b.profit - a.profit);
     $('summaryGroupBody').innerHTML = groups.map((g) => `<tr>
-        <td>${escapeHtml(g.name)}</td>
+        <td class="text-start">${escapeHtml(g.name)}</td>
         <td class="text-end">${g.count}</td>
         <td class="text-end">${count(g.orderCount)}</td>
         <td class="text-end">¥ ${money(g.revenue)}</td>
         <td class="text-end">¥ ${money(g.totalCost)}</td>
-        <td class="text-end ${g.profit >= 0 ? '' : 'text-danger'}">¥ ${money(g.profit)}</td>
+        <td class="text-end ${g.profit >= 0 ? '' : 'neg'}">¥ ${money(g.profit)}</td>
         <td class="text-end">${percentOrDash(g.profit, g.revenue)}</td>
         <td class="text-end">${percentOrDash(g.profit, g.totalCost)}</td>
     </tr>`).join('');
-    $('summaryGroupFoot').innerHTML = `<tr class="fw-bold">
-        <td>合计</td>
+    $('summaryGroupFoot').innerHTML = `<tr>
+        <td class="text-start">合计</td>
         <td class="text-end">${plans.length}</td>
         <td class="text-end">${count(totals.orderCount)}</td>
         <td class="text-end">¥ ${money(totals.revenue)}</td>
         <td class="text-end">¥ ${money(totals.totalCost)}</td>
-        <td class="text-end ${totals.profit >= 0 ? '' : 'text-danger'}">¥ ${money(totals.profit)}</td>
+        <td class="text-end ${totals.profit >= 0 ? '' : 'neg'}">¥ ${money(totals.profit)}</td>
         <td class="text-end">${percentOrDash(totals.profit, totals.revenue)}</td>
         <td class="text-end">${percentOrDash(totals.profit, totals.totalCost)}</td>
+    </tr>`;
+
+    // ---------- 按方案明细 ----------
+    $('summaryPlanBody').innerHTML = plans.map((plan) => {
+        const n = plan.numbers;
+        return `<tr>
+            <td class="text-start">${escapeHtml(plan.name)}</td>
+            <td class="text-start">${escapeHtml(plan.groupName)}</td>
+            <td class="text-end">${count(n.orderCount)}</td>
+            <td class="text-end">¥ ${money(n.revenue)}</td>
+            <td class="text-end">¥ ${money(n.adCost)}</td>
+            <td class="text-end">¥ ${money(n.totalCost)}</td>
+            <td class="text-end ${n.profit >= 0 ? '' : 'neg'}">¥ ${money(n.profit)}</td>
+            <td class="text-end">${percentOrDash(n.profit, n.revenue)}</td>
+            <td class="text-end">${percentOrDash(n.profit, n.totalCost)}</td>
+            <td class="text-end">${percentOrDash(n.profit, n.adCost)}</td>
+        </tr>`;
+    }).join('');
+    $('summaryPlanFoot').innerHTML = `<tr>
+        <td class="text-start">合计</td>
+        <td class="text-start">${plans.length} 个方案</td>
+        <td class="text-end">${count(totals.orderCount)}</td>
+        <td class="text-end">¥ ${money(totals.revenue)}</td>
+        <td class="text-end">¥ ${money(totals.adCost)}</td>
+        <td class="text-end">¥ ${money(totals.totalCost)}</td>
+        <td class="text-end ${totals.profit >= 0 ? '' : 'neg'}">¥ ${money(totals.profit)}</td>
+        <td class="text-end">${percentOrDash(totals.profit, totals.revenue)}</td>
+        <td class="text-end">${percentOrDash(totals.profit, totals.totalCost)}</td>
+        <td class="text-end">${percentOrDash(totals.profit, totals.adCost)}</td>
     </tr>`;
 
     // ---------- 明细表：跨方案按名称合并 ----------
@@ -328,29 +418,52 @@ async function main() {
         }
     }
 
-    const moneyCell = (v) => `<td class="text-end">¥ ${money(v)}</td>`;
+    // 占比单元格：总额占比 + 三段堆叠条 + 三段各自占比（与单方案报告同构）
+    const ratioCell = (row) => {
+        const base = Number(row.effective) || 0;
+        const parts = [row.bef, row.ing, row.aft].map((v) => Math.max(0, Number(v) || 0));
+        const segTotal = parts.reduce((sum, v) => sum + v, 0);
+        const pct = (v) => (base ? (v / base * 100).toFixed(2) + '%' : '0.00%');
+        const segText = parts.map(pct).join(' · ');
+        if (!segTotal) {
+            return '<td class="rp-cell-split-cell"><div class="rp-cell-main">' + pct(0) + '</div><div class="rp-cell-sub rp-cell-split">' + segText + '</div></td>';
+        }
+        const segments = parts.map((v) => '<i class="rp-split-seg" style="width:' + (v / segTotal * 100).toFixed(2) + '%"></i>').join('');
+        return '<td class="rp-cell-split-cell"><div class="rp-cell-main">' + pct(segTotal) + '</div>' +
+            '<div class="rp-cell-sub rp-cell-split"><span class="rp-split-bar">' + segments + '</span>' + segText + '</div></td>';
+    };
+
     const renderDetail = (map, tbodyId, tfootId, options = {}) => {
         const rows = [...map.entries()].map(([name, o]) => ({ name, ...o })).sort((a, b) => b.effective - a.effective);
+        const table = document.getElementById(tbodyId)?.closest('table');
+        if (table) table.dataset.rows = String(rows.length);
+        if (!rows.length) {
+            $(tbodyId).innerHTML = '<tr><td class="rp-cell-empty" colspan="5">' + (options.emptyText || '暂无数据') + '</td></tr>';
+            $(tfootId).innerHTML = '';
+            return;
+        }
         const rowTotal = rows.reduce((acc, row) => {
             for (const key of ['effective', 'afterRefund', 'extraTax', 'loss', 'bef', 'ing', 'aft']) acc[key] = (acc[key] || 0) + row[key];
             return acc;
         }, {});
         $(tbodyId).innerHTML = rows.map((row) => `<tr>
-            <td>${escapeHtml(row.name)}</td>
-            ${options.showType ? `<td>${escapeHtml(row.type || '')}</td>` : ''}
-            ${moneyCell(row.effective)}${moneyCell(row.afterRefund)}${options.showExtraTax ? moneyCell(row.extraTax) : ''}
-            ${moneyCell(row.loss)}${moneyCell(row.bef)}${moneyCell(row.ing)}${moneyCell(row.aft)}
+            <td class="text-start">${escapeHtml(row.name)}</td>
+            <td class="text-end">${money(row.effective)}</td>
+            <td class="text-end">${money(row.afterRefund)}</td>
+            <td class="text-end rp-cell-money"><div class="rp-cell-main">${money(row.loss)}</div>${options.showExtraTax ? '<div class="rp-cell-sub">含额外缴税 ¥' + money(row.extraTax) + '</div>' : ''}</td>
+            ${ratioCell(row)}
         </tr>`).join('');
-        $(tfootId).innerHTML = `<tr class="fw-bold">
-            <td>合计</td>${options.showType ? '<td></td>' : ''}
-            ${moneyCell(rowTotal.effective)}${moneyCell(rowTotal.afterRefund)}${options.showExtraTax ? moneyCell(rowTotal.extraTax) : ''}
-            ${moneyCell(rowTotal.loss)}${moneyCell(rowTotal.bef)}${moneyCell(rowTotal.ing)}${moneyCell(rowTotal.aft)}
+        $(tfootId).innerHTML = `<tr>
+            <td class="text-start">合计</td>
+            <td class="text-end">${money(rowTotal.effective)}</td>
+            <td class="text-end">${money(rowTotal.afterRefund)}</td>
+            <td class="text-end rp-cell-money"><div class="rp-cell-main">${money(rowTotal.loss)}</div>${options.showExtraTax ? '<div class="rp-cell-sub">含额外缴税 ¥' + money(rowTotal.extraTax) + '</div>' : ''}</td>
+            ${ratioCell(rowTotal)}
         </tr>`;
     };
-    renderDetail(detailMaps.goods, 'summaryGoodsBody', 'summaryGoodsFoot');
-    renderDetail(detailMaps.gifts, 'summaryGiftBody', 'summaryGiftFoot', { showExtraTax: true });
+    renderDetail(detailMaps.gifts, 'summaryGiftBody', 'summaryGiftFoot', { showExtraTax: true, emptyText: '本批方案没有赠品' });
+    renderDetail(detailMaps.goods, 'summaryGoodsBody', 'summaryGoodsFoot', { emptyText: '本批方案没有商品成本' });
 
-    // 运营成本：三种类型合并一张表，加「类型」列
     const typeLabels = { perOrder: '每单支出', mnPerOrder: '部分订单支出', fixed: '固定支出' };
     const expenseMap = new Map();
     for (const [type, map] of Object.entries(detailMaps)) {
@@ -362,29 +475,62 @@ async function main() {
             for (const field of Object.keys(blank())) target[field] += values[field] || 0;
         }
     }
-    renderDetail(expenseMap, 'summaryExpenseBody', 'summaryExpenseFoot', { showType: true });
+    renderDetail(expenseMap, 'summaryExpenseBody', 'summaryExpenseFoot');
 
-    // ---------- 汇总瀑布图 ----------
+    // ---------- 成本结构 / 退款损失列表 ----------
+    renderCostList('cost', [
+        { name: '商品成本', value: costTotals.goods },
+        { name: '赠品成本', value: costTotals.gift },
+        { name: '推广成本', value: costTotals.advertising },
+        { name: '每单支出', value: costTotals.perOrder },
+        { name: '比例支出', value: costTotals.mnPerOrder },
+        { name: '固定支出', value: costTotals.fixed },
+    ]);
+    renderCostList('refund', [
+        { name: '商品损失', value: refundTotals.goods },
+        { name: '赠品损失', value: refundTotals.gift },
+        { name: '推广成本', value: refundTotals.advertising },
+        { name: '每单支出', value: refundTotals.perOrder },
+        { name: '比例支出', value: refundTotals.mnPerOrder },
+    ]);
+    document.querySelectorAll('#treemap-tabs [data-treemap-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const isRefund = btn.dataset.treemapTab === 'refund';
+            document.querySelectorAll('#treemap-tabs [data-treemap-tab]').forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('is-active', active);
+                b.setAttribute('aria-selected', active ? 'true' : 'false');
+                b.tabIndex = active ? 0 : -1;
+            });
+            document.getElementById('costStructureList')?.classList.toggle('u-hidden', isRefund);
+            document.getElementById('refundCostStructureList')?.classList.toggle('u-hidden', !isRefund);
+        });
+    });
+
+    document.getElementById('summary-loading')?.remove();
+
+
+    // ---------- 汇总瀑布图（画法与单方案报告一致） ----------
     const waterfallData = [];
-    const pushWaterfall = (label, value, fill) => {
+    const pushCost = (label, value) => {
         const cost = round4(value);
         if (!cost) return;
         const lastEnd = waterfallData.length ? waterfallData[waterfallData.length - 1].end : 0;
-        waterfallData.push({ label, start: lastEnd, end: lastEnd - cost, fill });
+        waterfallData.push({ label, start: lastEnd, end: lastEnd - cost, type: 'cost' });
     };
-    waterfallData.push({ label: '收入', start: 0, end: totals.revenue, fill: '#2979FF' });
-    for (const [name, o] of [...detailMaps.goods.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushWaterfall('商品：' + name, o.effective, '#81C784');
-    for (const [name, o] of [...detailMaps.gifts.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushWaterfall('赠品：' + name, o.effective, '#AED581');
+    waterfallData.push({ label: '收入', start: 0, end: totals.revenue, type: 'income' });
+    for (const [name, o] of [...detailMaps.goods.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('商品：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.gifts.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('赠品：' + name, o.effective);
     if (adMerged.size > 0) {
-        for (const [name, o] of adMerged.entries()) pushWaterfall('广告：' + name, o.effective, '#64B5F6');
+        for (const [name, o] of adMerged.entries()) pushCost('广告：' + name, o.effective);
     } else {
-        pushWaterfall('广告费', totals.adCost, '#64B5F6');
+        pushCost('广告费', totals.adCost);
     }
-    for (const [name, o] of [...detailMaps.perOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushWaterfall('费用：' + name, o.effective, '#FFD54F');
-    for (const [name, o] of [...detailMaps.mnPerOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushWaterfall('费用：' + name, o.effective, '#FFB74D');
-    for (const [name, o] of [...detailMaps.fixed.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushWaterfall('费用：' + name, o.effective, '#A1887F');
-    waterfallData.push({ label: '利润', start: 0, end: totals.profit, fill: '#7C4DFF' });
-    renderWaterfall(waterfallData);
+    for (const [name, o] of [...detailMaps.perOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.mnPerOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.fixed.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
+    waterfallData.push({ label: '利润', start: 0, end: totals.profit, type: totals.profit < 0 ? 'loss' : 'profit' });
+    showRevenueAndCostWaterfallChart(waterfallData);
 
     // ---------- 两张矩形图（同名项目合并，数据结构与单方案报告一致） ----------
     const itemChildren = (map, field = 'effective', prefix = '') => [...map.entries()]
@@ -407,15 +553,7 @@ async function main() {
         { name: '比例支出', value: sumField(detailMaps.mnPerOrder, 'loss'), children: itemChildren(detailMaps.mnPerOrder, 'loss') },
         { name: '推广成本', value: adLossTotal },
     ].filter((node) => node.value > 0);
-    renderTreemap('summaryCostTreemap', costTree, '成本结构');
-    renderTreemap('summaryRefundTreemap', refundTree, '退款损失');
-    window.addEventListener('resize', () => {
-        ['summaryCostTreemap', 'summaryRefundTreemap'].forEach((id) => {
-            const el = document.getElementById(id);
-            const chart = (el && window.echarts) ? window.echarts.getInstanceByDom(el) : null;
-            chart?.resize();
-        });
-    });
+
 
     // 回工作台
     $('backToWorkbenchBtn')?.addEventListener('click', () => {
@@ -453,89 +591,48 @@ async function main() {
     document.body.dataset.ecomplanSummaryReady = '1';
 }
 
-/** 汇总瀑布图（复用单方案报告的画法） */
-function renderWaterfall(data) {
-    if (!window.d3 || !document.getElementById('revenueAndCostWaterfallChart')) return;
-    const labels = data.map((d) => d.label);
-    const svgTest = d3.select('body').append('svg').attr('visibility', 'hidden').style('position', 'absolute').style('left', '-9999px');
-    const testText = svgTest.append('g').attr('class', 'y axis');
-    let maxWidth = 0;
-    labels.forEach((txt) => { const t = testText.append('text').text(txt); const w = t.node().getBBox().width; if (w > maxWidth) maxWidth = w; t.remove(); });
-    svgTest.remove();
+/** 关键效率仪表：按正负上色，填充比例 = |值| */
+function paintGauge(id, percentValue) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const fill = Math.max(0, Math.min(100, Math.abs(percentValue)));
+    const color = percentValue < 0 ? 'var(--rp-data-profit-neg)' : 'var(--rp-data-profit-pos)';
+    el.style.background = 'conic-gradient(' + color + ' 0 ' + fill + '%, var(--rp-soft) ' + fill + '% 100%)';
+}
 
-    const viewBoxWidth = 900, viewBoxHeight = data.length * 26;
-    const margin = { top: 10, right: 10, bottom: 40, left: maxWidth + 30 };
-    const width = viewBoxWidth - margin.left - margin.right;
-    const height = viewBoxHeight - margin.top - margin.bottom;
+/** 效率条：宽度按同一批指标的最大值等比缩放 */
+function paintMeter(name, ratio, tone) {
+    const meter = document.querySelector('[data-meter="' + name + '"]');
+    if (!meter) return;
+    const width = Math.min(48, Math.max(2, Math.abs(ratio) * 100 * 0.48));
+    meter.style.width = width + '%';
+    meter.classList.remove('positive', 'negative', 'refund');
+    meter.classList.add(tone);
+    if (tone === 'refund') meter.style.background = 'var(--rp-data-refund-mid)';
+    else meter.style.removeProperty('background');
+}
 
-    const svg = d3.select('#revenueAndCostWaterfallChart')
-        .attr('viewBox', `0 0 ${viewBoxWidth} ${viewBoxHeight}`)
-        .attr('preserveAspectRatio', 'xMidYMid meet');
-    svg.selectAll('*').remove();
-    const chart = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
-
-    const y = d3.scaleBand().domain(labels).range([0, height]).padding(0);
-    const xMin = Math.min(0, d3.min(data, (d) => Math.min(d.start, d.end)));
-    const xMax = Math.max(0, d3.max(data, (d) => Math.max(d.start, d.end)));
-    const x = d3.scaleLinear().domain([xMin - 120, xMax + 120]).range([0, width]);
-
-    const yAxis = chart.append('g').attr('class', 'y axis').call(d3.axisLeft(y).tickSize(0));
-    yAxis.select('.domain').remove();
-    yAxis.selectAll('text').attr('text-anchor', 'start').attr('x', -margin.left + 8);
-
-    const xAxis = chart.append('g').attr('class', 'x grid').attr('transform', 'translate(0,0)')
-        .call(d3.axisBottom(x).ticks(10).tickSize(height));
-    xAxis.select('.domain').remove();
-
-    chart.selectAll('rect.bar').data(data).join('rect')
-        .attr('y', (d) => y(d.label))
-        .attr('height', y.bandwidth())
-        .attr('x', (d) => x(Math.min(d.start, d.end)))
-        .attr('width', (d) => Math.abs(x(d.end) - x(d.start)))
-        .attr('fill', (d) => d.fill)
-        .attr('class', 'bar');
-
-    if (data.some((d) => d.end < 0 || d.start < 0)) {
-        xAxis.selectAll('g.tick').each(function () {
-            if (d3.select(this).select('text').text() === '0') d3.select(this).select('line').remove();
-        });
-        chart.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', height)
-            .attr('stroke', 'red').attr('stroke-width', 0.5);
+/** 成本结构 / 退款损失列表（与单方案报告同一套 rp-cost-* 结构） */
+function renderCostList(type, items) {
+    const container = document.getElementById(type === 'refund' ? 'refundCostStructureList' : 'costStructureList');
+    if (!container) return;
+    const children = (items || []).filter((item) => Number(item.value || 0) > 0).sort((a, b) => b.value - a.value);
+    const total = children.reduce((sum, item) => sum + Number(item.value || 0), 0);
+    const max = Math.max(0.0001, ...children.map((item) => Number(item.value || 0)));
+    if (!children.length) {
+        container.innerHTML = '<div class="rp-cost-empty">暂无数据</div>';
+        return;
     }
+    container.innerHTML = children.map((item, index) => {
+        const value = Number(item.value || 0);
+        return '<div class="rp-cost-row">' +
+            '<div class="rp-cost-top"><span class="name">' + escapeHtml(item.name) + '</span>' +
+            '<span class="val">¥ ' + money(value) + ' · ' + (value / total * 100).toFixed(1) + '%</span></div>' +
+            '<div class="rp-cost-track"><i class="' + (index === 0 ? '' : 'gray') + '" style="width:' + Math.max(1, value / max * 100) + '%"></i></div>' +
+            '</div>';
+    }).join('') + '<div class="rp-cost-foot"><span>合计 ¥ ' + money(total) + '</span><span>' + children.length + ' 项</span></div>';
 }
 
-/** 汇总矩形图（ECharts 配置与单方案报告完全一致） */
-function renderTreemap(domId, treeData, titleText) {
-    const el = document.getElementById(domId);
-    if (!el || !window.echarts) return;
-    const myChart = window.echarts.getInstanceByDom(el) || window.echarts.init(el);
-    const option = {
-        title: {
-            text: titleText,
-        },
-        tooltip: {
-            trigger: 'item',
-        },
-        grid: {
-            top: '70%',
-        },
-        series: [
-            {
-                name: titleText,
-                type: 'treemap',
-                data: treeData,
-                emphasis: {
-                    itemStyle: {
-                        shadowBlur: 10,
-                        shadowOffsetX: 0,
-                        shadowColor: 'rgba(0, 0, 0, 0.5)',
-                    },
-                },
-            },
-        ],
-    };
-    myChart.setOption(option, true);
-}
 
 main().catch((error) => {
     console.error('汇总报告初始化失败', error);
