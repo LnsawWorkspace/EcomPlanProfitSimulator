@@ -290,12 +290,13 @@ class PlanMetaManager {
 		// 进入/退出选择模式、查看汇总
 		document.addEventListener('click', (event) => {
 			const action = event.target && event.target.closest
-				? event.target.closest('#plan-select-mode-btn, #plan-exit-selection-btn, #plan-summary-btn')
+				? event.target.closest('#plan-select-mode-btn, #plan-exit-selection-btn, #plan-summary-btn, #plan-compare-btn')
 				: null;
 			if (!action) return;
 			if (action.id === 'plan-select-mode-btn') this.#enterSelectionMode();
 			else if (action.id === 'plan-exit-selection-btn') this.#exitSelectionMode();
 			else if (action.id === 'plan-summary-btn') this.#openPlanSummary();
+			else if (action.id === 'plan-compare-btn') this.#openPlanCompare();
 		});
 
 		// Esc 退出选择模式
@@ -351,6 +352,11 @@ class PlanMetaManager {
 			summaryBtn.disabled = !canSummary;
 			summaryBtn.title = canSummary ? '' : `至少选择 ${this.#minSummaryPlans} 个方案才能查看汇总报告`;
 		}
+		const compareBtn = document.getElementById('plan-compare-btn');
+		if (compareBtn) {
+			compareBtn.disabled = !canSummary;
+			compareBtn.title = canSummary ? '' : `至少选择 ${this.#minSummaryPlans} 个方案才能对比`;
+		}
 		if (selectAll) {
 			const boxes = [...document.querySelectorAll('.plan-select-checkbox')];
 			const checkedCount = boxes.filter((box) => box.checked).length;
@@ -364,6 +370,14 @@ class PlanMetaManager {
 		if (this.#selectedPlanIds.size < this.#minSummaryPlans) { this.#showToast.info(`至少选择 ${this.#minSummaryPlans} 个方案才能汇总`); return; }
 		const planIds = [...this.#selectedPlanIds].join(',');
 		window.open(`/page/planReport/planReportSummary.html?workspaceId=${encodeURIComponent(workspaceId)}&planIds=${encodeURIComponent(planIds)}`, '_blank');
+	}
+
+	#openPlanCompare() {
+		const workspaceId = this.#workbenchData.currentWorkspace?.id;
+		if (!workspaceId) { this.#showToast.error('未找到当前数据空间'); return; }
+		if (this.#selectedPlanIds.size < this.#minSummaryPlans) { this.#showToast.info(`至少选择 ${this.#minSummaryPlans} 个方案才能对比`); return; }
+		const planIds = [...this.#selectedPlanIds].join(',');
+		window.open(`/page/planReport/planReportCompare.html?workspaceId=${encodeURIComponent(workspaceId)}&planIds=${encodeURIComponent(planIds)}`, '_blank');
 	}
 
 	/**

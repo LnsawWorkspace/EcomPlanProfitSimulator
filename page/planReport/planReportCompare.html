@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <script>
+        var _hmt = _hmt || [];
+        (function () {
+            var hm = document.createElement("script");
+            hm.src = "https://hm.baidu.com/hm.js?1e33d8e2b14ab52956c65a4780956f07";
+            var s = document.getElementsByTagName("script")[0];
+            s.parentNode.insertBefore(hm, s);
+        })();
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>方案对比 - 全场景单品推演</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/rune-ui-font@0.2.1/sarasa-mono-sc.css">
+    <link rel="stylesheet" href="../ui/ui.css">
+    <link rel="stylesheet" href="../ui/ui-icons.css">
+    <link rel="stylesheet" href="../public.css">
+    <link rel="stylesheet" href="./css/planReport.css">
+    <link rel="stylesheet" href="./css/planReport-b1.css">
+    <link rel="stylesheet" href="./css/planReportCompare.css">
+</head>
+
+<body>
+    <header class="appbar">
+        <a class="appbar-brand" href="../workbench/workbench.html" title="返回工作台">
+            <span class="brand-mark">ec</span>
+            <span class="brand-name">全场景单品推演</span>
+        </a>
+        <nav class="appbar-nav">
+            <a class="appbar-link" href="../workbench/workbench.html">工作台</a>
+            <a class="appbar-link active" aria-current="page">对比</a>
+        </nav>
+        <div class="appbar-spacer"></div>
+        <div class="appbar-actions">
+            <a class="workspace-switcher" href="../workbench/workbench.html" title="回到工作台切换数据空间">
+                <span class="ws-dot"></span>
+                <span id="current-workspace-name">数据空间</span>
+            </a>
+            <a class="ui-btn ui-btn-ghost ui-btn-sm" href="../workbench/workbench.html?help=1">帮助</a>
+        </div>
+    </header>
+
+    <main class="cmp-page">
+        <div class="rp-crumbs main-title" id="cmpCrumbs"></div>
+
+        <div class="cmp-head">
+            <div>
+                <h1 class="cmp-title">方案对比</h1>
+                <div class="cmp-sub" id="cmpSubtitle">--</div>
+            </div>
+            <div class="cmp-actions">
+                <a class="rp-btn rp-btn-ghost" href="../workbench/workbench.html">返回工作台</a>
+            </div>
+        </div>
+
+        <section class="cmp-verdict" id="cmpVerdict" hidden></section>
+
+        <div class="cmp-toolbar" id="cmpToolbar" hidden>
+            <label class="cmp-switch cmp-switch--select">基准方案
+                <select id="cmpBaseline" class="cmp-select"></select>
+            </label>
+            <span class="cmp-toolbar-sep" aria-hidden="true"></span>
+            <label class="cmp-switch"><input type="checkbox" id="cmpDiffOnly" checked> 只显示有差异的行</label>
+            <label class="cmp-switch"><input type="checkbox" id="cmpStrong"> 高亮最优 / 最差</label>
+            <label class="cmp-switch"><input type="checkbox" id="cmpWithTax" checked> 含税务明细</label>
+            <span class="cmp-legend">
+                <span><i class="best"></i>该行最优</span>
+                <span><i class="worst"></i>该行最差</span>
+            </span>
+        </div>
+
+        <!-- 横向滚动条：放在对比区顶部并吸顶，方案多时不用滚到底部去拖 -->
+        <div class="cmp-hscroll" id="cmpHScroll" hidden><svg id="cmpScrollSvg" role="scrollbar" aria-controls="cmpTableWrap" aria-orientation="horizontal"></svg></div>
+
+        <div class="cmp-table-wrap" id="cmpTableWrap" hidden>
+            <table class="cmp-table" id="cmpTable">
+                <thead id="cmpThead"></thead>
+                <tbody id="cmpTbody"></tbody>
+            </table>
+        </div>
+
+        <div id="cmpFatal" hidden>
+            <p id="cmpFatalText" style="color:var(--rp-ink-2,#6E6E73);font-size:13px;"></p>
+        </div>
+
+        <div class="cmp-foot">
+            <a class="rp-btn rp-btn-ghost" href="../workbench/workbench.html">返回工作台</a>
+        </div>
+    </main>
+
+    <script src="../ui/ui.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <script src="../ecomplanDebug.js"></script>
+    <script type="module" src="./js/planReportCompare.js"></script>
+</body>
+
+</html>

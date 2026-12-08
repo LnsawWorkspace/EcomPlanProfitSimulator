@@ -1,0 +1,218 @@
+/* 方案对比页（设计稿）：3C 参数对比式布局
+   左列指标固定、列头吸顶、按区块分组、行内标差异 */
+
+.cmp-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 80px;
+}
+
+/* 页头 */
+.cmp-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.cmp-title { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -.01em; color: var(--rp-ink, #1D1D1F); }
+.cmp-sub { margin-top: 6px; font-size: 13px; color: var(--rp-ink-3, #86868B); }
+.cmp-actions { display: flex; gap: 8px; }
+
+/* 结论条 */
+.cmp-verdict {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 1px repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.cmp-verdict-item {
+  background: #FFFFFF;
+  border: 1px solid var(--rp-line, #E8E8ED);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.cmp-verdict-sep {
+  width: 1px;
+  background: var(--rp-line, #E8E8ED);
+  justify-self: center;
+  align-self: center;
+  height: 72%;
+}
+.cmp-verdict-label { font-size: 12px; color: var(--rp-ink-3, #86868B); }
+.cmp-verdict-value { margin-top: 4px; font-size: 15px; font-weight: 600; }
+.cmp-verdict-value.is-pos { color: var(--rp-data-profit-pos, #1F7A4D); }
+.cmp-verdict-value.is-neg { color: var(--rp-data-profit-neg, #C0392B); }
+
+/* 工具栏 */
+.cmp-toolbar {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--rp-line, #E8E8ED);
+  border-radius: 14px;
+  font-size: 12.5px;
+  color: var(--rp-ink-2, #6E6E73);
+}
+.cmp-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.cmp-switch input { accent-color: #2F6FED; }
+.cmp-switch--select { gap: 6px; }
+.cmp-select {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--rp-line, #E8E8ED);
+  border-radius: 8px;
+  background: #FFFFFF;
+  font-size: 12.5px;
+  color: var(--rp-ink, #1D1D1F);
+}
+.cmp-toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--rp-line, #E8E8ED);
+  margin: 2px 2px;
+}
+.cmp-table thead th[data-plan-id] { cursor: pointer; }
+.cmp-legend { margin-left: auto; display: inline-flex; gap: 14px; align-items: center; }
+.cmp-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; }
+.cmp-legend .best { background: #DCF2E4; border: 1px solid #8FCBA8; }
+.cmp-legend .worst { background: #FBE3E0; border: 1px solid #E5A69E; }
+
+/* 表格 */
+/* 顶部横向滚动条：D3 绘制的 svg 条，吸在顶栏下方 */
+.cmp-hscroll {
+  position: sticky;
+  top: 64px;
+  z-index: 6;
+  margin-top: 10px;
+  height: 18px;
+  background: #F5F5F7;
+  box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .25);
+}
+.cmp-hscroll svg { display: block; width: 100%; height: 18px; }
+
+/* 对比区只做横向滑动（方案多时），纵向交给整页滚动；自带滚动条隐藏，改由顶部那条控制 */
+.cmp-table-wrap {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cmp-table-wrap::-webkit-scrollbar { height: 0; display: none; }
+.cmp-table-wrap {
+  margin-top: 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--rp-line, #E8E8ED);
+  border-radius: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+}
+.cmp-table {
+  width: 100%;
+  min-width: 860px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 列头吸顶 */
+.cmp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #FBFBFD;
+  border-bottom: 1px solid var(--rp-line, #E8E8ED);
+  padding: 12px 14px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--rp-ink, #1D1D1F);
+  white-space: nowrap;
+}
+.cmp-table col.cmp-col-metric { width: 176px; }
+.cmp-table thead th:first-child {
+  left: 0;
+  width: 208px;
+  z-index: 4;
+  text-align: left;
+  color: var(--rp-ink, #1D1D1F);
+  font-weight: 500;
+  font-size: 12px;
+}
+.cmp-col-name { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.cmp-col-name b { font-weight: 600; }
+.cmp-col-name span { font-size: 11.5px; font-weight: 400; color: var(--rp-ink-3, #86868B); }
+.cmp-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #2F6FED;
+  background: #EAF1FE;
+  vertical-align: 1px;
+}
+
+/* 行 */
+.cmp-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #FFFFFF;
+  text-align: left;
+  font-weight: 400;
+  color: var(--rp-ink-2, #6E6E73);
+  padding: 9px 14px;
+  border-bottom: 1px solid #F2F2F5;
+  white-space: nowrap;
+}
+.cmp-table tbody td {
+  text-align: right;
+  padding: 9px 14px;
+  border-bottom: 1px solid #F2F2F5;
+  color: var(--rp-ink, #1D1D1F);
+  white-space: nowrap;
+}
+.cmp-table tbody tr:hover td,
+.cmp-table tbody tr:hover th { background: #FAFAFC; }
+
+/* 区块标题：整行（含指标单元格）同一条底色带，标题文字用弱化色 */
+.cmp-table tbody tr.cmp-section th {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #F5F5F7;
+  border-top: 1px solid var(--rp-line, #E8E8ED);
+  border-bottom: 1px solid var(--rp-line, #E8E8ED);
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2F6FED;
+  letter-spacing: .02em;
+}
+.cmp-table tbody tr.cmp-section td {
+  background: #F5F5F7;
+  border-top: 1px solid var(--rp-line, #E8E8ED);
+  border-bottom: 1px solid var(--rp-line, #E8E8ED);
+}
+
+/* 差异高亮：默认只加粗 + 小圆点，避免大片色块；开启「高亮」后整格填色 */
+.cmp-table td.is-best { font-weight: 600; color: #1B6B44; }
+.cmp-table td.is-worst { font-weight: 600; color: #A5342A; }
+.cmp-table td.is-best::after { content: '●'; font-size: 7px; margin-left: 5px; vertical-align: 2px; color: #2E9E62; }
+.cmp-table td.is-worst::after { content: '●'; font-size: 7px; margin-left: 5px; vertical-align: 2px; color: #D06157; }
+.cmp-table.is-strong td.is-best { background: #DCF2E4; }
+.cmp-table.is-strong td.is-worst { background: #FBE3E0; }
+.cmp-table.is-strong td.is-best::after,
+.cmp-table.is-strong td.is-worst::after { content: ''; margin: 0; }
+.cmp-table td.is-same { color: var(--rp-ink-3, #86868B); }
+.cmp-delta { display: block; font-size: 11px; font-weight: 400; color: var(--rp-ink-3, #86868B); }
+.cmp-delta.is-up { color: #1F7A4D; }
+.cmp-delta.is-down { color: #C0392B; }
+
+/* 行隐藏（只看差异） */
+.cmp-row.is-hidden { display: none; }
+
+/* 底部操作 */
+.cmp-foot { margin-top: 16px; display: flex; gap: 8px; }
