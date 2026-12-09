@@ -6,6 +6,7 @@ import PlanGroupManager from './PlanGroupManager.js';
 import { planWindowName } from '../../shared/window-name.js';
 import PlanMetaManager from './PlanMetaManager.js';
 import WorkspaceManager from './WorkspaceManager.js';
+import { addSampleData } from './sampleData.js';
 
 class Workbench {
 	// 空间管理
@@ -133,6 +134,7 @@ class Workbench {
 
 			// 删除确认文本
 			helpBtn: 'help-btn',
+			sampleDataBtn: 'sample-data-btn',
 			removeGroupConfirmText: 'remove-group-confirm-text',
 			removePlanConfirmText: 'remove-plan-confirm-text',
 			removeWorkspaceConfirmText: 'remove-workspace-confirm-text',
@@ -350,6 +352,7 @@ class Workbench {
 			// 空间管理
 			['workspaceShowBtn', () => this.#showWorkspace()],
 			['helpBtn', () => this.#modals['help-modal']?.show()],
+			['sampleDataBtn', () => this.#addSampleData()],
 			['workspaceCloseBtn', () => this.#closeWorkspace()],
 			['workspaceBackdrop', () => this.#closeWorkspace()],
 			['createSpaceBtn', () => this.#WorkspaceManager.openEditWorkspaceModal_Create()],
@@ -569,6 +572,37 @@ class Workbench {
 			target.focus();
 			target.select();
 		});
+	}
+
+	/**
+	 * 示例数据：在当前激活的数据空间里添加「示例方案组」和几个行业示例方案
+	 */
+	async #addSampleData() {
+		const workspace = this.#workbenchData.currentWorkspace;
+		if (!workspace) {
+			this.#showToast.error('未找到当前数据空间');
+			return;
+		}
+		const button = this.#elements.sampleDataBtn;
+		if (button?.dataset.busy === '1') return;
+		if (button) { button.dataset.busy = '1'; button.disabled = true; }
+		try {
+			const result = await addSampleData(workspace.id);
+			if (result.created) {
+				this.#showToast.success(`已添加示例方案组（${result.plansAdded} 个示例方案）`);
+			} else {
+				this.#showToast.info('示例数据已存在，已定位到示例方案组');
+			}
+			// 重新拉取方案组列表（不影响已有数据），再模拟点击选中示例组
+			await this.#PlanGroupManager.reload();
+			const groupItem = document.querySelector(`.group-item[data-group-id="${result.groupId}"]`);
+			groupItem?.click();
+		} catch (error) {
+			console.error('添加示例数据失败：', error);
+			this.#showToast.error('添加示例数据失败：' + (error?.message || error));
+		} finally {
+			if (button) { button.dataset.busy = '0'; button.disabled = false; }
+		}
 	}
 
 	#showWorkspace() {

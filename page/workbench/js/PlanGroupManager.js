@@ -80,6 +80,13 @@ class PlanGroupManager {
 	}
 
 	/**
+	 * 重新从库里加载方案组并重绘列表（外部直接写库后调用，例如添加示例数据）
+	 */
+	async reload() {
+		await this.#loadAllPlanGroupMetas();
+	}
+
+	/**
 	 * 初始化事件监听
 	 */
 	#initializeEventListeners() {
