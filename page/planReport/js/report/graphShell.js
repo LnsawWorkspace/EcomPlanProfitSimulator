@@ -204,3 +204,67 @@ export function nextPaint() {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
 }
+
+/**
+ * 方案原始参数一行：售价 / 目标单量 / ROI / 利润
+ * 只渲染一次（用方案里存的值，不随筛选条里的临时调整变化）；没配广告时 ROI 显示 —。
+ * @param {string} elId 容器 id
+ * @param {Object} planParams 方案参数（必须在被输入框改写之前传入）
+ * @param {number|null} profit 方案原利润（原售价 × 原单量）
+ */
+export function renderPlanFacts(elId, planParams, profit) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+
+    const sale = planParams?.modelPlanParamsSale;
+    const roi = planParams?.modelPlanParamsAdvertising?.roi;
+    const toNumber = (value) => {
+        if (value === null || value === undefined) return NaN;
+        const n = Number(typeof value === 'object' && value.toString ? value.toString() : value);
+        return Number.isFinite(n) ? n : NaN;
+    };
+    const money = (value) => {
+        const n = toNumber(value);
+        return Number.isNaN(n)
+            ? '—'
+            : (n < 0 ? '-¥' : '¥') + Math.abs(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+    const plain = (value) => {
+        const n = toNumber(value);
+        return Number.isNaN(n) ? '—' : n.toLocaleString('zh-CN', { maximumFractionDigits: 4 });
+    };
+    // 单量是整数：四舍五入 + 千分位
+    const qty = (value) => {
+        const n = toNumber(value);
+        return Number.isNaN(n) ? '—' : Math.round(n).toLocaleString('zh-CN');
+    };
+
+    el.innerHTML = '';
+    const badge = document.createElement('span');
+    badge.className = 'gb-facts-label';
+    badge.textContent = '原始方案';
+    el.appendChild(badge);
+
+    const add = (label, value, options = {}) => {
+        const item = document.createElement('span');
+        item.className = 'gb-fact';
+        if (options.title) item.title = options.title;
+        const name = document.createElement('i');
+        name.textContent = label;
+        const val = document.createElement('b');
+        val.textContent = value;
+        if (options.negative) val.classList.add('is-negative');
+        item.append(name, val);
+        el.appendChild(item);
+    };
+
+    add('售价', money(sale?.salePrice));
+    add('目标单量', qty(sale?.payOrderQuantity));
+    if (roi === null || roi === undefined) {
+        add('ROI', '—', { title: '方案未设置广告，ROI 为空' });
+    } else {
+        add('ROI', plain(roi));
+    }
+    const profitNumber = toNumber(profit);
+    add('利润', money(profit), { negative: !Number.isNaN(profitNumber) && profitNumber < 0 });
+}

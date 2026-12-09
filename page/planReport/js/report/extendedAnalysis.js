@@ -20,6 +20,10 @@ export function fillProfitGrowth(data) {
         const previous = data[i - 1].modelReportExt.利润;
         const diff = current.minus(previous);
         data[i].modelReportExt.利润增长金额 = new Money(diff, 4);
-        data[i].modelReportExt.利润增长率 = new Percentage(Math.abs(diff.dividedBy(previous).toString()), 8);
+        // 上期利润为 0 时 0 不能做除数（保本点正好落在扫描点上），增长率记 0，避免 Infinity/NaN 抛 PercentageError
+        const previousValue = Number(previous.toString());
+        const rawRate = previousValue === 0 ? 0 : Number(diff.dividedBy(previous).toString());
+        const rate = Number.isFinite(rawRate) ? Math.abs(rawRate) : 0;
+        data[i].modelReportExt.利润增长率 = new Percentage(rate, 8);
     }
 }

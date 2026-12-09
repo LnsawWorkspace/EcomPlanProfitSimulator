@@ -95,11 +95,10 @@ function computeIncrementAreas(points, step) {
 
 function fmtMoney(v) {
     const abs = Math.abs(v);
-    if (abs >= 10000) {
-        const wan = Number((abs / 10000).toFixed(1));
-        return (v < 0 ? '-' : '') + wan + '万';
-    }
-    return (v < 0 ? '-' : '') + Math.round(abs).toLocaleString('zh-CN');
+    const sign = v < 0 ? '-' : '';
+    if (abs >= 1e8) return sign + (abs / 1e8).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '亿';
+    if (abs >= 10000) return sign + (abs / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '万';
+    return sign + Math.round(abs).toLocaleString('zh-CN');
 }
 
 function fmtMoneyFull(v) {
@@ -198,6 +197,17 @@ export function renderLineGraph(container, results, opts) {
     const showStrip = opts.showStrip !== false;
     const xTickDecimals = Number.isFinite(opts.xTickDecimals) ? opts.xTickDecimals : 1;
     const xDecimals = Number.isFinite(opts.xDecimals) ? opts.xDecimals : 2;
+    // 整数轴（单量）用千分位；小数轴（售价 / ROI）保持原来的小数格式
+    const fmtX = (v) => (xDecimals === 0 ? Number(v).toLocaleString('zh-CN') : Number(v).toFixed(xDecimals));
+    const fmtXTick = (v) => {
+        if (xTickDecimals !== 0) return Number(v).toFixed(xTickDecimals);
+        // 整数轴（单量）用 万 / 亿 压缩，压缩后的数字本身仍保留千分位：1,000万
+        const n = Number(v);
+        const abs = Math.abs(n);
+        if (abs >= 1e8) return (n / 1e8).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '亿';
+        if (abs >= 1e4) return (n / 1e4).toLocaleString('zh-CN', { maximumFractionDigits: 1 }) + '万';
+        return n.toLocaleString('zh-CN');
+    };
 
     // 指标胶囊
     const chips = document.createElement('div');
@@ -368,7 +378,7 @@ export function renderLineGraph(container, results, opts) {
                 g.append('text')
                     .attr('x', cx + 6).attr('y', 12)
                     .attr('font-size', 11).attr('fill', '#2F6FED')
-                    .text(opts.currentMark.label + ' ' + markX.toFixed(xDecimals));
+                    .text(opts.currentMark.text != null ? opts.currentMark.text : opts.currentMark.label + ' ' + markX.toFixed(xDecimals));
             }
         }
 
@@ -389,7 +399,7 @@ export function renderLineGraph(container, results, opts) {
                 g.append('text')
                     .attr('x', sx(breakEven.x) + 6).attr('y', innerH - 12)
                     .attr('font-size', 11).attr('fill', INK3)
-                    .text('保本 ' + opts.xLabel + ' ' + breakEven.x.toFixed(xDecimals));
+                    .text('保本 ' + opts.xLabel + ' ' + fmtX(breakEven.x));
             }
             const peak = points.reduce((a, b) => (b.profit > a.profit ? b : a), points[0]);
             g.append('circle').attr('cx', sx(peak.x)).attr('cy', sy(peak.profit)).attr('r', 4)
@@ -401,6 +411,11 @@ export function renderLineGraph(container, results, opts) {
                 .attr('text-anchor', peakNearRight ? 'end' : 'middle')
                 .attr('font-size', 11).attr('fill', POS).attr('font-weight', 600)
                 .text('峰值 ' + fmtMoneyFull(peak.profit));
+        }
+
+        // 页面自定义标注（可选）：渲染器把坐标系交给调用方，标注随缩放/指标切换一起重绘
+        if (typeof opts.overlay === 'function') {
+            opts.overlay({ g, sx, sy, sr, points, innerW, innerH, margin, width, height, active });
         }
 
         // 增长金额变化率：按回升幅度阈值标出「首个抖动点」
@@ -451,7 +466,7 @@ export function renderLineGraph(container, results, opts) {
                 .attr('x', sx(t)).attr('y', innerH + 22)
                 .attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', INK3)
                 .attr('font-variant-numeric', 'tabular-nums')
-                .text(t.toFixed(xTickDecimals));
+                .text(fmtXTick(t));
         });
         g.append('text')
             .attr('x', innerW / 2).attr('y', innerH + 40)
@@ -487,7 +502,7 @@ export function renderLineGraph(container, results, opts) {
                 } else {
                     hoverDot.style('display', 'none');
                 }
-                const rows = ['<div style="color:' + INK3 + '">' + opts.xLabel + ' ' + nearest.x.toFixed(xDecimals) + '</div>'];
+                const rows = ['<div style="color:' + INK3 + '">' + opts.xLabel + ' ' + fmtX(nearest.x) + '</div>'];
                 defs.forEach((def) => {
                     const val = def.axis === 'money' ? fmtMoneyFull(nearest[def.key]) : fmtPercent(nearest[def.key]);
                     rows.push('<div><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + def.color + ';margin-right:6px"></span>' + def.name + ' ' + val + '</div>');

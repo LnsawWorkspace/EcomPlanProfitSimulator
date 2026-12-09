@@ -23,7 +23,7 @@ import { SimulationCore } from "../../../service/SimulationCore.js";
 import Percentage from '../../../infrastructure/Percentage.js';
 import Money from '../../../infrastructure/Money.js';
 import { renderSaleGraph } from './report/saleGraphD3.js';
-import { syncShell, createBusy, syncPointHint, bindInputHints, nextPaint } from './report/graphShell.js';
+import { syncShell, createBusy, syncPointHint, bindInputHints, nextPaint, renderPlanFacts } from './report/graphShell.js';
 import { fillProfitGrowth } from './report/extendedAnalysis.js';
 class PlanReportSaleGraphManager {
     #busy = null;
@@ -40,6 +40,8 @@ class PlanReportSaleGraphManager {
     #planMeta = null;
     #planParams = null;
     #reportData = null;
+    // 原方案（原售价 × 原单量）的利润快照，用于改单量后在新曲线上标出「离原利润最近的点」
+    #baselineRef = null;
 
     constructor() {
         this.#initializeShowToast();
@@ -130,6 +132,9 @@ class PlanReportSaleGraphManager {
                 if (this.#planMeta) {
                     this.#planParams = await this.#repositoryPlanParams.getPlanParamsById(this.#planMeta.id);
                     if (this.#planParams) {
+                        // 改单量标注的基准：此刻参数还没被输入框的值改写，拿到的就是原方案（原售价 × 原单量）的利润
+                        this.#baselineRef = this.#computeBaseline(this.#planParams);
+                        renderPlanFacts('sale-graph-facts', this.#planParams, this.#baselineRef ? this.#baselineRef.profit : null);
                         // 修改 .main-title 下的H1的内容
                         this.#syncShell();
                         // 未必能拿到这个roi，如果拿不到, 需要直接锁定这个输入框，设置为0，并且提示用户在方案参数中设置roi才可以调整这个值
@@ -219,6 +224,39 @@ class PlanReportSaleGraphManager {
     #hidePage() {
         // 隐藏整个页面，提示该方案不存在。
         document.body.innerHTML = '<div style="text-align:center; margin-top:50px;"><h2>方案或方案参数不存在。</h2></div>';
+    }
+
+    /**
+     * 算「原方案」的利润（原售价 × 原单量，其余参数不动）。
+     * 只在参数被输入框改写之前调用，结果留作改单量后标注的基准。
+     */
+    #computeBaseline(planParams) {
+        try {
+            const clone = Entity_PlanParams.parse(planParams.toSerializable());
+            const report = new SimulationCore().runSimulation(clone);
+            return {
+                profit: report.modelReportExt.利润.toNumber(),
+                quantity: planParams.modelPlanParamsSale.payOrderQuantity.toNumber(),
+                salePrice: planParams.modelPlanParamsSale.salePrice.toNumber(),
+                roi: planParams.modelPlanParamsAdvertising ? planParams.modelPlanParamsAdvertising.roi.toNumber() : null,
+            };
+        } catch (error) {
+            // 基准算不出来就不标注，不影响出图
+            return null;
+        }
+    }
+
+    /** 单量 / ROI 跟原方案一致时不需要标注（曲线就是原曲线） */
+    #currentBaseline() {
+        const base = this.#baselineRef;
+        if (!base) return null;
+        const qty = Number(this.#planParams.modelPlanParamsSale.payOrderQuantity.toString());
+        const roi = this.#planParams.modelPlanParamsAdvertising ? this.#planParams.modelPlanParamsAdvertising.roi : null;
+        const sameQty = qty === base.quantity;
+        const sameRoi = ((roi === null) === (base.roi === null))
+            && (roi === null || Number(roi.toString()) === base.roi);
+        if (sameQty && sameRoi) return null;
+        return base;
     }
 
     #showReport() {
@@ -315,10 +353,15 @@ class PlanReportSaleGraphManager {
     #renderD3(results) {
         const container = document.getElementById('sale-graph-container-d3');
         if (!container) return;
-        const built = renderSaleGraph(container, results, this.#planParams);
+        const baseline = this.#currentBaseline();
+        const built = renderSaleGraph(container, results, this.#planParams, baseline);
         if (!built || !built.x || !built.x.length) return;
 
         const graph = { type: 'line', x: built.x, series: built.series };
+        // 原方案利润基准：仅当单量/ROI 改过、图上画了标注时带上，供只读接口核对
+        if (baseline) {
+            graph.baseline = { profit: baseline.profit, quantity: baseline.quantity, salePrice: baseline.salePrice, roi: baseline.roi };
+        }
         const s0 = (graph.series[0] && graph.series[0].data) || [0];
         const profitSeries = graph.series.find((s) => s.name === '利润') || { data: [0] };
         const pd = profitSeries.data;
