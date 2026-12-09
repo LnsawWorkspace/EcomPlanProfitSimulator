@@ -584,9 +584,9 @@ export class SimulationCore {
         // 广告费本质上和成交。。除非收费方式是CPS，否则广告费和成交数量没有直接关系
         // 但这里我们为了方便，统一用ROI这种指标来代替ALL的广告方式。方便计算。本质上不会有问题。
         // 主要是 道道是 按照平均一单的广告费*订单数量 还是按照总价/ROI 来计算广告费更合适一些呢？好纠结啊。
-        let 单广告费用 = entity_params.modelPlanParamsSale.salePrice.dividedBy(entity_params.modelPlanParamsAdvertising.roi, 4);
+        let 单广告费用 = entity_params.modelPlanParamsSale.salePrice.dividedBy(entity_params.modelPlanParamsAdvertising.roi, 16);
         // 这个单广告费用还是含税的呢，需要换成不含税的
-        单广告费用 = 单广告费用.dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 4);
+        单广告费用 = 单广告费用.dividedBy(Percentage.ONE_HUNDRED_PERCENT.plus(entity_params.modelPlanParamsAdvertising.inputRate), 16);
 
         report.广告名称 = entity_params.modelPlanParamsAdvertising.name;
         report.广告费用_退款前 = 单广告费用.times(entity_report.modelReportSalesRevenue.订单数量_退款前, 4);
