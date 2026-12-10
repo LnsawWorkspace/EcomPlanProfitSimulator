@@ -256,7 +256,7 @@ export function drawHorizontalCompactWaterfall(selector, data) {
             ? (costColorByLabel(d.label) || COST_COLORS[d.label] || reportPalette('--rp-data-zero', '#848A90'))
             : waterfallColor(d.type);
         const value = d.type === 'income' ? d.end : (d.type === 'profit' || d.type === 'loss' ? d.end : d.end);
-        const y = index * rowH + rowH / 2;
+        const y = index * rowH + 15; // 与色条中心对齐（色条 y=7、高 16；rowH/2=17 会偏下 2px）
         const x0 = x(0);
         const x1 = x(value);
         cursorLine.attr('x1', x0).attr('x2', x1).attr('y1', y).attr('y2', y).attr('stroke', color);
@@ -367,7 +367,29 @@ export function drawHorizontalWaterfall(container, data) {
 
     const rows = chart.selectAll('g.wf-row').data(data).join('g').attr('class', 'wf-row')
         .attr('transform', (d, i) => 'translate(0,' + (i * rowH) + ')');
+
+    // 悬停底带 + 左侧竖条：明细页原来只有浮层，没有主图那套“移入整行亮起”的反馈
+    rows.insert('rect', ':first-child')
+        .attr('class', 'wf-row-band')
+        .attr('x', -margin.left + 6)
+        .attr('y', 1)
+        .attr('width', width - 12)
+        .attr('height', rowH - 2)
+        .attr('rx', 0)
+        .attr('fill', (d) => detailColor(d.label) || waterfallColor(d.type))
+        .attr('opacity', 0);
+    rows.insert('rect', ':nth-child(2)')
+        .attr('class', 'wf-row-accent')
+        .attr('x', -margin.left + 3)
+        .attr('y', 6)
+        .attr('width', 2)
+        .attr('height', rowH - 12)
+        .attr('rx', 0)
+        .attr('fill', (d) => detailColor(d.label) || waterfallColor(d.type))
+        .attr('opacity', 0);
+
     rows.append('rect')
+        .attr('class', 'wf-bar')
         .attr('x', (d) => x(Math.min(d.start, d.end)))
         .attr('y', 7)
         .attr('width', (d) => Math.max(1, Math.abs(x(d.end) - x(d.start))))
@@ -388,12 +410,34 @@ export function drawHorizontalWaterfall(container, data) {
             return (negative ? '-' : '') + amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         });
 
-    // 明细同样带悬停浮层：这一步扣完还剩多少
+    // 明细悬停：浮层 + 整行高亮 + 标尺（与主图同一套移入反馈）
     const detailIncome = data[0] && data[0].type === 'income' ? data[0].end : Math.max(...data.map((d) => Math.max(d.start, d.end)));
     const detailTip = wfTooltip();
-    rows.select('rect')
+
+    const cursorLayer = chart.append('g').attr('class', 'wf-cursor').style('pointer-events', 'none').attr('opacity', 0);
+    const cursorLine = cursorLayer.append('line').attr('stroke-width', 1.5).attr('stroke-opacity', 0.55).attr('stroke-linecap', 'round');
+    const cursorDot = cursorLayer.append('circle').attr('r', 3);
+
+    const showCursor = (d, index) => {
+        const color = detailColor(d.label) || waterfallColor(d.type);
+        const y = index * rowH + 15; // 与色条中心对齐（色条 y=7、高 16；rowH/2=17 会偏下 2px）
+        const x1 = x(d.end);
+        cursorLine.attr('x1', x(0)).attr('x2', x1).attr('y1', y).attr('y2', y).attr('stroke', color);
+        cursorDot.attr('cx', x1).attr('cy', y).attr('fill', color);
+        cursorLayer.attr('opacity', 1);
+    };
+
+    // 整行触发：左标签、条、右侧金额、行内空白都算
+    rows.append('rect')
+        .attr('class', 'wf-row-hit')
+        .attr('x', -margin.left)
+        .attr('y', 0)
+        .attr('width', width)
+        .attr('height', rowH)
+        .attr('fill', 'transparent')
         .style('cursor', 'pointer')
         .on('mouseenter', function (event, d) {
+            const index = data.indexOf(d);
             const amount = Math.abs(d.end - d.start);
             const lines = [];
             if (d.type === 'income') {
@@ -405,11 +449,17 @@ export function drawHorizontalWaterfall(container, data) {
                 lines.push('<b>' + d.label + '</b>　−' + wfMoney(amount));
                 lines.push('占收入 ' + wfPct(detailIncome ? amount / detailIncome : 0));
                 lines.push('扣完还剩 <b>' + wfSigned(d.end) + '</b>');
-                // 同上：第一笔支出的上一行是收入，没有「剩余」，占比已由上一行「占收入」给出
-                if (d.start > 0 && data.indexOf(d) > 1) lines.push('吃掉上一行剩余的 ' + wfPct(amount / d.start));
+                // 第一笔支出的上一行是收入，没有「剩余」，占比已由上一行「占收入」给出
+                if (d.start > 0 && index > 1) lines.push('吃掉上一行剩余的 ' + wfPct(amount / d.start));
             }
             detailTip.innerHTML = lines.join('<br>');
             detailTip.style.opacity = '1';
+            const row = d3.select(this.parentNode);
+            row.select('.wf-row-band').attr('opacity', 0.09);
+            row.select('.wf-row-accent').attr('opacity', 1);
+            showCursor(d, index);
+            rows.filter(function () { return this !== row.node(); })
+                .selectAll('rect.wf-bar, text').attr('opacity', 0.45);
         })
         .on('mousemove', function (event) {
             const rect = detailTip.getBoundingClientRect();
@@ -420,7 +470,14 @@ export function drawHorizontalWaterfall(container, data) {
             detailTip.style.left = left + 'px';
             detailTip.style.top = top + 'px';
         })
-        .on('mouseleave', function () { detailTip.style.opacity = '0'; });
+        .on('mouseleave', function () {
+            detailTip.style.opacity = '0';
+            const row = d3.select(this.parentNode);
+            row.select('.wf-row-band').attr('opacity', 0);
+            row.select('.wf-row-accent').attr('opacity', 0);
+            cursorLayer.attr('opacity', 0);
+            rows.selectAll('rect.wf-bar, text').attr('opacity', null);
+        });
 }
 
 /** 渲染收入-成本瀑布图（主图） */
