@@ -416,14 +416,20 @@ export function drawHorizontalWaterfall(container, data) {
 
     const cursorLayer = chart.append('g').attr('class', 'wf-cursor').style('pointer-events', 'none').attr('opacity', 0);
     const cursorLine = cursorLayer.append('line').attr('stroke-width', 1.5).attr('stroke-opacity', 0.55).attr('stroke-linecap', 'round');
-    const cursorDot = cursorLayer.append('circle').attr('r', 3);
+    const cursorArrow = cursorLayer.append('path')
+        .attr('d', 'M0,-5 L8,0 L0,5 Z')
+        .attr('stroke', '#FFFFFF').attr('stroke-width', 1.6).attr('stroke-linejoin', 'round')
+        .attr('paint-order', 'stroke');
 
     const showCursor = (d, index) => {
         const color = detailColor(d.label) || waterfallColor(d.type);
         const y = index * rowH + 15; // 与色条中心对齐（色条 y=7、高 16；rowH/2=17 会偏下 2px）
         const x1 = x(d.end);
         cursorLine.attr('x1', x(0)).attr('x2', x1).attr('y1', y).attr('y2', y).attr('stroke', color);
-        cursorDot.attr('cx', x1).attr('cy', y).attr('fill', color);
+        // 与主图一致：箭头只给扣减行，收入/利润行只留标尺线
+        cursorArrow.attr('transform', 'translate(' + (x1 - 9) + ',' + y + ')')
+            .attr('fill', color)
+            .attr('opacity', d.type === 'cost' ? 1 : 0);
         cursorLayer.attr('opacity', 1);
     };
 
