@@ -201,7 +201,7 @@ export function drawHorizontalCompactWaterfall(selector, data) {
         ];
         // 第一笔支出的上一行就是「收入」，既没有「剩余」可言，占比又和上一行「占收入」完全重复：跳过
         if (before > 0 && index > 1) {
-            rowsOut.push(`吃掉此时余额的 ${wfPct(squeeze)}`);
+            rowsOut.push(`吃掉上一行剩余的 ${wfPct(squeeze)}`);
         }
         return rowsOut;
     };
@@ -405,7 +405,8 @@ export function drawHorizontalWaterfall(container, data) {
                 lines.push('<b>' + d.label + '</b>　−' + wfMoney(amount));
                 lines.push('占收入 ' + wfPct(detailIncome ? amount / detailIncome : 0));
                 lines.push('扣完还剩 <b>' + wfSigned(d.end) + '</b>');
-                if (d.start > 0) lines.push('吃掉上一行剩余的 ' + wfPct(amount / d.start));
+                // 同上：第一笔支出的上一行是收入，没有「剩余」，占比已由上一行「占收入」给出
+                if (d.start > 0 && data.indexOf(d) > 1) lines.push('吃掉上一行剩余的 ' + wfPct(amount / d.start));
             }
             detailTip.innerHTML = lines.join('<br>');
             detailTip.style.opacity = '1';
