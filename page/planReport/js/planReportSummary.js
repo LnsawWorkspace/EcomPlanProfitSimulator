@@ -510,27 +510,32 @@ async function main() {
     document.getElementById('summary-loading')?.remove();
 
 
-    // ---------- 汇总瀑布图（画法与单方案报告一致） ----------
-    const waterfallData = [];
-    const pushCost = (label, value) => {
+    // ---------- 汇总瀑布图（画法与单方案报告一致：成本按金额从高到低，逐级往下扣） ----------
+    const wfItems = [];
+    const addWfItem = (label, value) => {
         const cost = round4(value);
         if (!cost) return;
-        const lastEnd = waterfallData.length ? waterfallData[waterfallData.length - 1].end : 0;
-        waterfallData.push({ label, start: lastEnd, end: lastEnd - cost, type: 'cost' });
+        wfItems.push({ label, cost });
     };
-    waterfallData.push({ label: '收入', start: 0, end: totals.revenue, type: 'income' });
-    for (const [name, o] of [...detailMaps.goods.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('商品：' + name, o.effective);
-    for (const [name, o] of [...detailMaps.gifts.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('赠品：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.goods.entries()].sort((a, b) => b[1].effective - a[1].effective)) addWfItem('商品：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.gifts.entries()].sort((a, b) => b[1].effective - a[1].effective)) addWfItem('赠品：' + name, o.effective);
     if (adMerged.size > 0) {
-        for (const [name, o] of adMerged.entries()) pushCost('广告：' + name, o.effective);
+        for (const [name, o] of adMerged.entries()) addWfItem('广告：' + name, o.effective);
     } else {
-        pushCost('广告费', totals.adCost);
+        addWfItem('广告费', totals.adCost);
     }
-    for (const [name, o] of [...detailMaps.perOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
-    for (const [name, o] of [...detailMaps.mnPerOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
-    for (const [name, o] of [...detailMaps.fixed.entries()].sort((a, b) => b[1].effective - a[1].effective)) pushCost('费用：' + name, o.effective);
-    waterfallData.push({ label: '利润', start: 0, end: totals.profit, type: totals.profit < 0 ? 'loss' : 'profit' });
-    showRevenueAndCostWaterfallChart(waterfallData);
+    for (const [name, o] of [...detailMaps.perOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) addWfItem('每单支出：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.mnPerOrder.entries()].sort((a, b) => b[1].effective - a[1].effective)) addWfItem('部分订单：' + name, o.effective);
+    for (const [name, o] of [...detailMaps.fixed.entries()].sort((a, b) => b[1].effective - a[1].effective)) addWfItem('固定支出：' + name, o.effective);
+
+    wfItems.sort((a, b) => b.cost - a.cost);
+    const waterfallData = [{ label: '收入', start: 0, end: totals.revenue, type: 'income' }];
+    let wfRunning = totals.revenue;
+    wfItems.forEach((item) => {
+        waterfallData.push({ label: item.label, start: wfRunning, end: wfRunning - item.cost, type: 'cost' });
+        wfRunning -= item.cost;
+    });
+    waterfallData.push({ label: '利润', start: 0, end: totals.profit, type: totals.profit < 0 ? 'loss' : 'profit' });    showRevenueAndCostWaterfallChart(waterfallData);
 
     // ---------- 两张矩形图（同名项目合并，数据结构与单方案报告一致） ----------
     const itemChildren = (map, field = 'effective', prefix = '') => [...map.entries()]

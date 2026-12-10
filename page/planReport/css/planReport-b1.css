@@ -1459,3 +1459,11 @@ html, body { overflow-anchor: none; }
   margin: 40px 0 16px;
 }
 .rp-page-inner > .rp-section-title:first-of-type { margin-top: 24px; }
+
+/* ---------- 明细表：第五列（退款损失占比）允许折行，窗口变窄不再撑出横向滚动 ---------- */
+.rp-tables table[data-rows] .rp-cell-split { white-space: normal; }
+.rp-tables table[data-rows] th.th-split { white-space: normal; }
+@media (max-width: 1200px) {
+  .rp-tables table[data-rows] .rp-split-bar { width: 44px; margin-right: 4px; }
+  .rp-tables table[data-rows] .rp-cell-split { font-size: 11px; line-height: 1.4; }
+}
