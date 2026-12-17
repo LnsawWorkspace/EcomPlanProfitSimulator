@@ -1,0 +1,170 @@
+{
+  "schema": "ecomplan-site-contract/2.1",
+  "interfaceVersion": "2.1.0",
+  "origin": "https://ecomplanprofitsimulator.lnsaw.com",
+  "homepage": "https://www.lnsaw.com",
+  "signals": {
+    "global": "window.__ecomplan",
+    "ready": "__ecomplan.ready === true",
+    "error": "__ecomplan.error",
+    "bodyReadyAttr": "data-ecomplan-ready",
+    "bodyErrorAttr": "data-ecomplan-error",
+    "publishedAt": "__ecomplan.publishedAt"
+  },
+  "pages": {
+    "workbench": {
+      "path": "/page/workbench/workbench.html",
+      "query": [],
+      "data": "object",
+      "dataKeys": ["groups", "plans", "activeGroupId", "activeGroupName", "workspaceLabel", "urlTemplate"],
+      "requiredIds": [
+        "group-content", "plan-content", "active-group-name", "current-workspace-name",
+        "create-group-btn", "create-plan-btn", "gcb-create", "plan-select-mode-btn",
+        "plan-summary-btn", "plan-compare-btn", "workspace-show-btn"
+      ]
+    },
+    "planParams": {
+      "path": "/page/planParams/planParams.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "data": "object|null",
+      "dataKeysWhenSaved": [
+        "modelPlanParamsSale", "modelPlanParamsRefund", "modelPlanParamsGoods",
+        "modelPlanParamsGift", "modelPlanParamsExpensePerOrder",
+        "modelPlanParamsExpenseMNPerOrder", "modelPlanParamsExpenseFixed",
+        "modelPlanParamsAdvertising"
+      ],
+      "requiredIds": [
+        "sale_price", "sale_Number", "advertising_name", "advertising_roi",
+        "sale_method_cost", "sale_method_fair", "goodsTable", "giftTable",
+        "expensePerOrderTable", "expenseMNPerOrderTable", "expenseFixedTable",
+        "savePlanParams", "goReport"
+      ]
+    },
+    "planReport": {
+      "path": "/page/planReport/planReport.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "data": "object",
+      "dataKeys": ["planParams", "modelReportSalesRevenue", "modelReportGoodsCost", "modelReportGiftCost", "modelReportExt"],
+      "requiredIds": [
+        "totalOrderCount", "totalValidOrderCount", "totalGMV", "totalSaleAmount",
+        "totalRevenue", "totalAdvertisingMoney", "totalCost", "totalProfit",
+        "totalROI_Advertising", "totalROI_Business", "totalProfit_Per",
+        "totalRefundCost", "totalRefundProfit", "ext_roi", "ext_jroi",
+        "ext_roi_15", "ext_roi_30", "vatOutput", "vatInput", "vatDeemed",
+        "vatPayable", "taxable_15", "tax_15", "taxable_30", "tax_30",
+        "profit-state", "funnelRefundRate", "funnelTaxRate",
+        "effectiveOrderRate", "keyRefundRate", "refundRateText",
+        "refundEffOrders", "refundGrossOrders",
+        "reportTableGoods", "reportTableGift", "reportTableExpense",
+        "Report_Container_Goods", "Report_Container_Gift", "Report_Container_Expense",
+        "revenueAndCostWaterfallChart", "costStructureList", "refundCostStructureList"
+      ]
+    },
+    "planReportSummary": {
+      "path": "/page/planReport/planReportSummary.html",
+      "query": ["workspaceId", "planIds"],
+      "data": "object",
+      "dataKeys": ["workspace", "planCount", "skippedPlanIds", "totals", "rates", "costStructure", "refundCostStructure", "waterfall", "charts", "details", "plans"]
+    },
+    "planReportCompare": {
+      "path": "/page/planReport/planReportCompare.html",
+      "query": ["workspaceId", "planIds"],
+      "data": "object",
+      "dataKeys": ["workspace", "baselineId", "order", "plans", "skippedCount"]
+    },
+    "planReportRoiGraph": {
+      "path": "/page/planReport/planReportRoiGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "line",
+      "container": "roi-graph-container-d3",
+      "generateButton": "roi-graph-generate-btn",
+      "loadInputs": ["roi-graph-start", "roi-graph-step", "roi-graph-end", "roi-graph-salePrice", "roi-graph-orderQuantity"]
+    },
+    "planReportSaleGraph": {
+      "path": "/page/planReport/planReportSaleGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "line",
+      "container": "sale-graph-container-d3",
+      "generateButton": "sale-graph-generate-btn",
+      "loadInputs": ["sale-graph-start", "sale-graph-step", "sale-graph-end", "sale-graph-roi", "sale-graph-orderQuantity"]
+    },
+    "planReportVolumeGraph": {
+      "path": "/page/planReport/planReportVolumeGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "line",
+      "container": "volume-graph-container-d3",
+      "generateButton": "volume-graph-generate-btn",
+      "loadInputs": ["volume-graph-start", "volume-graph-step", "volume-graph-end", "volume-graph-roi", "volume-graph-salePrice"]
+    },
+    "planReportSaleVolumeGraph": {
+      "path": "/page/planReport/planReportSaleVolumeGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "heatmap",
+      "container": "saleVolume-graph-container-d3",
+      "generateButton": "saleVolume-graph-generate-btn",
+      "loadInputs": [
+        "sale-graph-roi", "sale-graph-start", "sale-graph-step", "sale-graph-end",
+        "volume-graph-start", "volume-graph-step", "volume-graph-end"
+      ]
+    },
+    "planReportRoiSaleGraph": {
+      "path": "/page/planReport/planReportRoiSaleGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "heatmap",
+      "container": "roiSale-graph-container-d3",
+      "generateButton": "roiSale-graph-generate-btn",
+      "loadInputs": ["sale-graph-roi", "roi-graph-start", "roi-graph-step", "roi-graph-end", "sale-graph-start", "sale-graph-step", "sale-graph-end"]
+    },
+    "planReportRoiVolumeGraph": {
+      "path": "/page/planReport/planReportRoiVolumeGraph.html",
+      "query": ["workspaceId", "groupId", "planId"],
+      "graphType": "heatmap",
+      "container": "roiVolume-graph-container-d3",
+      "generateButton": "roiVolume-graph-generate-btn",
+      "loadInputs": ["volume-graph-roi", "roi-graph-start", "roi-graph-step", "roi-graph-end", "volume-graph-start", "volume-graph-step", "volume-graph-end"]
+    }
+  },
+  "reportMetrics": [
+    { "key": "orderCount", "id": "totalOrderCount", "name": "付款单量", "unit": "单" },
+    { "key": "validOrderCount", "id": "totalValidOrderCount", "name": "有效单量", "unit": "单" },
+    { "key": "gmv", "id": "totalGMV", "name": "付款金额", "unit": "元" },
+    { "key": "saleAmount", "id": "totalSaleAmount", "name": "销售额（含税）", "unit": "元" },
+    { "key": "revenue", "id": "totalRevenue", "name": "收入", "unit": "元" },
+    { "key": "adCost", "id": "totalAdvertisingMoney", "name": "广告费", "unit": "元" },
+    { "key": "totalCost", "id": "totalCost", "name": "总成本", "unit": "元" },
+    { "key": "profit", "id": "totalProfit", "name": "利润", "unit": "元" },
+    { "key": "adReturnRate", "id": "totalROI_Advertising", "name": "推广回报率", "unit": "%" },
+    { "key": "costProfitRate", "id": "totalROI_Business", "name": "成本利润率", "unit": "%" },
+    { "key": "profitRate", "id": "totalProfit_Per", "name": "利润率", "unit": "%" },
+    { "key": "refundCost", "id": "totalRefundCost", "name": "成本损失", "unit": "元" },
+    { "key": "refundProfit", "id": "totalRefundProfit", "name": "利润损失", "unit": "元" },
+    { "key": "roi", "id": "ext_roi", "name": "ROI（输入值）", "unit": "" },
+    { "key": "netRoi", "id": "ext_jroi", "name": "净 ROI", "unit": "" },
+    { "key": "taxAdd15", "id": "ext_roi_15", "name": "15% 口径调增", "unit": "元" },
+    { "key": "taxAdd30", "id": "ext_roi_30", "name": "30% 口径调增", "unit": "元" }
+  ],
+  "reportTaxMetrics": [
+    { "key": "vatOutput", "id": "vatOutput", "name": "销项税" },
+    { "key": "vatInput", "id": "vatInput", "name": "进项税" },
+    { "key": "vatDeemed", "id": "vatDeemed", "name": "视同销售补税" },
+    { "key": "vatPayable", "id": "vatPayable", "name": "应纳增值税" },
+    { "key": "taxable15", "id": "taxable_15", "name": "15% 口径调增后应纳税所得额" },
+    { "key": "incomeTax15", "id": "tax_15", "name": "15% 口径所得税参考" },
+    { "key": "taxable30", "id": "taxable_30", "name": "30% 口径调增后应纳税所得额" },
+    { "key": "incomeTax30", "id": "tax_30", "name": "30% 口径所得税参考" }
+  ],
+  "reportDerived": [
+    { "key": "refundRate", "id": "funnelRefundRate" },
+    { "key": "taxRate", "id": "funnelTaxRate" },
+    { "key": "effectiveOrderRate", "id": "effectiveOrderRate" },
+    { "key": "keyRefundRate", "id": "keyRefundRate" },
+    { "key": "refundRateText", "id": "refundRateText" },
+    { "key": "refundEffOrders", "id": "refundEffOrders" },
+    { "key": "refundGrossOrders", "id": "refundGrossOrders" }
+  ],
+  "reportTables": [
+    { "key": "goods", "tableId": "reportTableGoods", "tbodyId": "Report_Container_Goods" },
+    { "key": "gift", "tableId": "reportTableGift", "tbodyId": "Report_Container_Gift" },
+    { "key": "expense", "tableId": "reportTableExpense", "tbodyId": "Report_Container_Expense" }
+  ]
+}

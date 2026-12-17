@@ -4,6 +4,11 @@
  * 暴露 window.__ecomplan：
  *   { version, page, ids:{workspaceId,groupId,planId}, domReady, ready, error, data?, graph? }
  *
+ * 关于 version：下面这个 VERSION 只是 window.__ecomplan 这套“调试接口”的编号，
+ * 用来判断读到的接口形状是不是这份代码提供的。
+ * 它和 ecomplan-skill 的“技能版本”是两码事（当前都写 2.1.0 只是数字对齐）：
+ * 改技能版本不用改这里；只有 __ecomplan 的接口字段/行为变了才改这里。
+ *
  * 约定：
  *   domReady = 页面 DOM 已可用（DOMContentLoaded）
  *   ready    = 页面已完成自身计算/加载，可以读数
@@ -16,7 +21,7 @@
 (function () {
     if (window.__ecomplan) { return; }
 
-    var VERSION = '1.0.1';
+    var VERSION = '2.1.0';
     var pageMatch = location.pathname.match(/([^/]+)\.html$/);
     var page = pageMatch ? pageMatch[1] : 'index';
     var query = new URLSearchParams(location.search);
@@ -89,6 +94,8 @@
         var deadline = Date.now() + 180000;
         var publishedFingerprint = null;
         var timer = setInterval(function () {
+            // D3 图页会自己 publish；一旦 ready 就停掉旧 ECharts 轮询，避免 180s 后误报失败。
+            if (api.ready) { clearInterval(timer); return; }
             if (Date.now() > deadline) { clearInterval(timer); fail('图页在 180s 内未完成计算'); return; }
             var el = document.getElementById(containerId);
             var instance = (window.echarts && el) ? window.echarts.getInstanceByDom(el) : null;

@@ -1,0 +1,36 @@
+# ecomplan-skill 上架清单（SkillHub）
+# 与 SKILL.md frontmatter / version.md 的版本号保持一致。
+
+slug: ecomplan-profit-simulator
+name: ecomplan-skill
+displayName: 全场景单品推演助手（ecomplan）
+version: "2.1.0"
+icon: assets/icon-ecomplan.png
+releaseStatus: beta
+author: "Lnsaw"
+
+tags:
+  - 利润推演
+  - 单品利润模拟
+  - 电商定价
+  - 敏感性分析
+  - 成本利润率
+  - 支出语义
+  - 方案对比
+
+triggers:
+  - 利润推演
+  - 单品利润模拟
+  - 方案报告
+  - 成本利润率
+  - 保本点
+  - ROI 分析
+  - 方案调优
+  - 方案汇总
+  - 方案对比
+
+description: |
+  帮你在「全场景单品推演」网站上：建 / 改方案、填参数、读利润报告、看 6 张敏感性分析图、做方案对比与汇总。
+  适合国内电商（拼多多 / 淘宝天猫 / 抖音 / 京东）、外卖和其他卖货场景——想知道一个品按这个价卖、这个推广投入、这个退款率，赚不赚、赚多少、保本点在哪，就能用。
+  需要 Playwright MCP 浏览器工具（browser_evaluate）和站点 https://ecomplanprofitsimulator.lnsaw.com。
+  数据保存在用户自己的浏览器 IndexedDB 里；技能不收集、不上传任何数据。

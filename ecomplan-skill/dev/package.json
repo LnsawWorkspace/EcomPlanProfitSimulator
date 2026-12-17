@@ -1,0 +1,13 @@
+{
+  "name": "ecomplan-skill",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ecomplan-skill v2.1 development project (contract, runtime, tests)",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "verify": "node tools/build.mjs && node tools/verify.mjs",
+    "verify:static": "node tools/verify.mjs",
+    "serve:dev": "node tools/serve.mjs"
+  }
+}
