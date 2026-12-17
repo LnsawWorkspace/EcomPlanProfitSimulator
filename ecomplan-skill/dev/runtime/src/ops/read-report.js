@@ -1,4 +1,7 @@
 const OP = 'readReport';
+const OPTIONS = (typeof options !== 'undefined' && options) || {};
+const DETAIL = (OPTIONS.detail === 'full' || OPTIONS.tables === true) ? 'full' : 'summary';
+const FIELDS = Array.isArray(OPTIONS.fields) ? OPTIONS.fields : null;
 const pre = await preflight(OP, 'planReport');
 if (pre) return pre;
 
@@ -77,7 +80,13 @@ const checks = {
   },
 };
 
-return pass(OP, {
+const unknownFields = FIELDS ? FIELDS.filter((k) => !Object.prototype.hasOwnProperty.call(metrics, k)) : [];
+if (unknownFields.length) {
+  return fail(OP, 'E_UNKNOWN_FIELD', 'report.fields 里有未知指标：' + unknownFields.join(', '), { unknownFields, available: Object.keys(metrics) });
+}
+const chosenMetrics = FIELDS ? Object.fromEntries(FIELDS.map((k) => [k, metrics[k]])) : metrics;
+const briefTax = Object.fromEntries(Object.keys(tax).map((k) => [k, tax[k].value]));
+const data = {
   page: 'planReport',
   url: location.href,
   title: document.title,
@@ -88,11 +97,17 @@ return pass(OP, {
   computedAt: api.data ? api.data.createdAt || null : null,
   profitState: clean((document.getElementById('profit-state') || {}).innerText) || null,
   unitsNote: '百分数按百分数点返回：-54.42 表示 -54.42%；金额单位是元。',
-  metrics,
-  tax,
-  derived,
-  tables,
+  detail: DETAIL,
+  metrics: chosenMetrics,
+  tax: DETAIL === 'full' ? tax : briefTax,
   checks,
   emptyMetrics: Object.keys(metrics).filter((k) => metrics[k].value === null),
-  hint: '数值只来自本次报告 DOM；checks.ok === false 时以页面数字为准并停下排查。',
-});
+  hint: DETAIL === 'full'
+    ? '数值只来自本次报告 DOM；checks.ok === false 时以页面数字为准并停下排查。'
+    : '默认 summary（不含 tables/derived）。要全量明细：report({detail:"full"})，或 report({tables:true})；只要部分指标：report({fields:["profit","revenue"]})。',
+};
+if (DETAIL === 'full') {
+  data.derived = derived;
+  data.tables = tables;
+}
+return pass(OP, data);

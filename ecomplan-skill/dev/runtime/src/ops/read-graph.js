@@ -1,4 +1,6 @@
 const OP = 'readGraph';
+const OPTIONS = (typeof options !== 'undefined' && options) || {};
+const FULL = OPTIONS.detail === 'full';
 const api = window.__ecomplan;
 if (!api) return fail(OP, 'E_NOT_SITE', '找不到 window.__ecomplan：不是 ecomplan 站点页面', { url: location.href });
 
@@ -38,7 +40,7 @@ if (graph.type === 'line') {
   return fail(OP, 'E_CONTRACT_DRIFT', '未知 graph.type：' + graph.type, { keys: Object.keys(graph) });
 }
 
-return pass(OP, {
+const data = {
   page: api.page,
   name: meta.name,
   graphType: graph.type,
@@ -48,9 +50,23 @@ return pass(OP, {
   interfaceVersion: api.version || null,
   fingerprint: window.__ecomplan.graphFingerprint || null,
   scanInputs: graph.scanInputs || {},
-  graph,
+  detail: FULL ? 'full' : 'summary',
   analysis,
-  hint: graph.type === 'heatmap'
-    ? 'analysis.byX / byY 给出每个切片的最优坐标；全量 cells 在 graph.cells。'
-    : '保本点看 analysis.zeroCross / profitableRanges；不要用热力图算率。',
-});
+  hint: FULL
+    ? (graph.type === 'heatmap'
+        ? 'analysis.byX / byY 给出每个切片的最优坐标；全量 cells 在 graph.cells。'
+        : '保本点看 analysis.zeroCross / profitableRanges；不要用热力图算率。')
+    : '默认 summary（不含原始 graph）。要完整 x/series/cells：graph({detail:"full"})。',
+};
+if (FULL) {
+  data.graph = graph;
+} else {
+  data.graphSummary = {
+    type: graph.type,
+    xLength: Array.isArray(graph.x) ? graph.x.length : 0,
+    yLength: Array.isArray(graph.y) ? graph.y.length : null,
+    seriesNames: Array.isArray(graph.series) ? graph.series.map((s) => s.name) : null,
+    cellCount: Array.isArray(graph.cells) ? graph.cells.length : null,
+  };
+}
+return pass(OP, data);

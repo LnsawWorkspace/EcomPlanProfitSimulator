@@ -1,11 +1,11 @@
-# 参数字段字典（readParams.values ↔ fillParams / act）
+# 参数字段字典（`params().data.values` ↔ fillParams / act）
 
-`readParams.values` 是 `dtoUnwrap` 后的 JSON（比例已经变成 0–1 小数，数字字段为 number）。
+`params().data.values` 是 `dtoUnwrap` 后的 JSON（比例已经变成 0–1 小数，数字字段为 number）。
 写操作时传的百分比是**百分数点**（例如 13 表示 13%）。
 
 ## 1. sale / refund（fillParams）
 
-| fillParams 字段 | readParams 字段 | UI id | 输入单位 |
+| fillParams 字段 | params 字段 | UI id | 输入单位 |
 |---|---|---|---|
 | `salePrice` | `sale.salePrice` | `sale_price` | 元 |
 | `payOrderQuantity` | `sale.payOrderQuantity` | `sale_Number` | 单，整数 |
@@ -20,7 +20,7 @@
 
 ## 2. advertising（fillParams）
 
-| fillParams 字段 | readParams 字段 | UI id | 单位 |
+| fillParams 字段 | params 字段 | UI id | 单位 |
 |---|---|---|---|
 | `advertisingName` | `advertising.name` | `advertising_name` | 文本 |
 | `advertisingRoi` | `advertising.roi` | `advertising_roi` | 数字；**输入值** |
@@ -33,7 +33,7 @@
 
 ## 3. goods / gift（addGoods / addGift）
 
-| add 系参数 | readParams 行字段 | UI id 前缀 | 单位 |
+| add 系参数 | params 行字段 | UI id 前缀 | 单位 |
 |---|---|---|---|
 | `name` | `name` | `goods-name` / `gift-name` | 文本（必填） |
 | `quantity` | `quantity` | `-num` | 整数件数 |

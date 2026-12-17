@@ -5,10 +5,10 @@
 
 ## 1. 收集 planIds
 
-`readState` 只返回当前激活组的 `plans`。要跨组选方案：
+`state()` 只返回当前激活组的 `plans`。要跨组选方案：
 
-1. `readState.groups` → 对每个候选组跑 `act.js` 的 `selectGroup {groupId}`；
-2. 每次再 `readState` 拿该组的 `plans[]`；
+1. `state().data.groups` → 对每个候选组跑 `window.__ec.act({action:'selectGroup', args:{groupId}})`；
+2. 每次再 `state()` 拿该组的 `plans[]`；
 3. 按用户点名的名称/条件选出目标 plan id。
 
 （工作台里勾选方案的本地状态是按 `workspaceId` 隔离的；直接用 URL 的 `planIds` 等价，不必点复选框。）
@@ -23,7 +23,7 @@
 ## 2. 汇总报告
 
 ```
-browser_navigate → 汇总 URL → probe → read-summary.js
+browser_navigate → 汇总 URL → boot（装 kit + probe）→ window.__ec.summary()
 ```
 
 `data`：`workspace`、`planCount`、`skippedPlanIds`、`totals`、`rates`、`costStructure`、`refundCostStructure`、`waterfall[]`、`details`、`plans[]`。
@@ -41,7 +41,7 @@ browser_navigate → 汇总 URL → probe → read-summary.js
 ## 3. 方案对比
 
 ```
-browser_navigate → 对比 URL → probe → read-compare.js
+browser_navigate → 对比 URL → boot（装 kit + probe）→ window.__ec.compare()
 ```
 
 `data`：`workspace`、`baselineId`、`order[]`、`plans[]`、`skippedCount`。
@@ -53,6 +53,6 @@ browser_navigate → 对比 URL → probe → read-compare.js
 
 ## 4. 退出检查
 
-- `readSummary.ok` / `readCompare.ok` 均为 true；
+- `summary().ok` / `compare().ok` 均为 true；
 - `skippedPlanIds` / `skippedCount` 已处理或如实说明；
 - 汇总必须提「加权率」与「固定支出重复」两点。

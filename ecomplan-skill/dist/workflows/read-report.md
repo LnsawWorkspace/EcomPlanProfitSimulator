@@ -7,11 +7,12 @@
 
 ```
 browser_navigate → 报告页 URL
-run probe.js       → status='ready'、page='planReport'、interfaceOk
-run read-report.js → 只要 ok:true 就用它的 data
+boot（装 kit + probe）→ status='ready'、page='planReport'、interfaceOk
+window.__ec.report()  → 只要 ok:true 就用它的 data（默认 summary）
 ```
 
-`readReport` 已经把页面上的数读成稳定 JSON，**不要再自己 `document.querySelector` 拼数**。
+`report()` 已经把页面上的数读成稳定 JSON，**不要再自己 `document.querySelector` 拼数**。
+默认 summary 含 17 个指标、tax 数字、checks、emptyMetrics；要 `derived`、`tables` 时再调 `report({detail:'full'})` 或 `report({tables:true})`。
 
 ## 先做三项检查
 
@@ -55,7 +56,7 @@ run read-report.js → 只要 ok:true 就用它的 data
 1. **两个利润视角**：`profitRate`（每 1 元收入赚多少）与 `costProfitRate`（每 1 元成本赚多少）。两者分母不同，不能互换。
 2. **推广视角**：`adReturnRate` 是利润相对广告费的回报；`roi` 是输入值，不要把两者混为一谈；`netRoi` 是另一个口径。
 3. **绝对值**：`profit` 亏损多少、`refundCost` / `refundProfit` 多少。
-4. **结构**：`tables.expense` 的汇总行、`costStructureList`、`revenueAndCostWaterfallChart` 让用户看到「钱花在哪」。
+4. **结构**：用 `report({detail:'full'})` 读 `tables.expense` 的汇总行（或看页面上的成本结构/瀑布图）让用户看到「钱花在哪」。
 5. **税务**：只有用户问才展开；不要把 15%/30% 说成「适用税率」或替用户选。
 
 禁止的判断：

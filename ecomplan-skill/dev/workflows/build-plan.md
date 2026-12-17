@@ -1,17 +1,18 @@
 # 工作流 A：从零建一个方案并算出报告
 
 适用：「帮我算一个品」「建个方案试试」「这个售价/退款率下能不能赚」。
-入口：工作台。出口：已保存的方案 + 已核验的 `readReport` 结果。
+入口：工作台。出口：已保存的方案 + 已核验的 `report()` 结果。
 
 ## 状态机
 
 ```
 A0 信息闸门 → A1 读工作台 → A2 选/建方案组 → A3 建方案
-→ A4 进参数页 → A5 填参数 → A6 saveParams → A7 readParams 回读
-→ A8 报告页 readReport → A9 交付
+→ A4 进参数页 → A5 填参数 → A6 saveParams → A7 params 回读
+→ A8 报告页 report → A9 交付
 ```
 
 任何一步失败 → 按 `error.code` 停在那里，不进入下一状态。
+下文「boot」= SKILL.md §0 的装载段（同源 fetch kit → `window.__ec.probe()`）；**每次 browser_navigate 之后都要重新 boot**。
 
 ## A0 信息闸门（写任何东西之前）
 
@@ -39,24 +40,24 @@ A0 信息闸门 → A1 读工作台 → A2 选/建方案组 → A3 建方案
 
 ```
 browser_navigate → https://ecomplanprofitsimulator.lnsaw.com/page/workbench/workbench.html
-run runtime/ops/probe.js        → 必须 ok + status='ready' + interfaceOk
-run runtime/ops/read-state.js   → workspaceId / groups / activeGroupId / plans
+boot（装 kit + probe）→ 必须 ok、status='ready'、interfaceOk
+window.__ec.state()   → workspaceId / groups / activeGroupId / plans
 ```
 
-拿到 `workspaceId`、`groups[].id`、`plans[].id`。`readState` 的 `activeGroupId` 可能是 `null`（还没选组）。
+拿到 `workspaceId`、`groups[].id`、`plans[].id`。`state()` 的 `activeGroupId` 可能是 `null`（还没选组）。
 
 ## A2 选或建方案组
 
-- 已有目标组：`act.js` → `CALL={action:'selectGroup', args:{groupId:'…'}}`（或 `groupName`）
-- 没有：`createGroup`，args `{name, description?}` → 返回 `group.id`，自动选中
+- 已有目标组：`window.__ec.act({action:'selectGroup', args:{groupId:'…'}})`（或 `groupName`）
+- 没有：`act({action:'createGroup', args:{name, description?}})` → 返回 `group.id`，自动选中
 
-验证：`readState` 的 `activeGroupId` 等于目标组 id；`plans` 也换成该组的方案。
+验证：`state()` 的 `activeGroupId` 等于目标组 id；`plans` 也换成该组的方案。
 若创建失败，看 `error.detail.toasts`（常见「方案组名称已存在」），**不要反复重放**。
 
 ## A3 建方案
 
-`act.js` → action `createPlan`，args `{name:'…', description?:'…'}` → 返回 `plan.id`。
-验证：`readState.plans` 里出现新 id。
+`act({action:'createPlan', args:{name:'…', description?:'…'}})` → 返回 `plan.id`。
+验证：`state().data.plans` 里出现新 id。
 
 拼 URL（所有后续导航都用这个）：
 
@@ -68,17 +69,17 @@ https://ecomplanprofitsimulator.lnsaw.com/page/planParams/planParams.html?worksp
 
 ```
 browser_navigate → 参数页 URL
-probe → page='planParams'、ids 三件吻合、ready
-readParams → 新方案应为 {empty:true, saved:false}
+boot → probe 确认 page='planParams'、ids 三件吻合、ready
+window.__ec.params() → 新方案应为 {empty:true, saved:false}
 ```
 
-如果 `E_SITE_ERROR`（页面报方案不存在），回 `readState` 重新确认三件 id。
+如果 `E_SITE_ERROR`（页面报方案不存在），回 `state()` 重新确认三件 id。
 
 ## A5 填参数
 
-每个动作都改 `act.js` 的 `CALL`，再整段跑。**一次动作一个调用**。
+**一次动作一个 `act(...)` 调用**。
 
-1. 扁平字段 → `CALL={action:'fillParams', args:{fields:{…}}}`。
+1. 扁平字段 → `act({action:'fillParams', args:{fields:{…}}})`。
    字段清单与单位：`references/fields.md`。可只传用户给过的字段，不要补默认值。
 2. 商品 `addGoods`（至少 1 条）：
    - 成本与税率：传 `costIncTax` 或 `costExcTax` 之一；`inputRate`/`outputRate` 用 % 数（13 表示 13%）。
@@ -90,9 +91,9 @@ readParams → 新方案应为 {empty:true, saved:false}
    - `type:'money'|'percent'`；百分比的 `percent` 是百分数点（8 = 8%），且必须给 `base`（来源字段）。
    - `mnPerOrder` 必须给 `orderPer`（>0），并给它自己的 `refundBefPer/IngPer/AftPer`（这套与方案级退款率无关）。
    - 若返回 `E_BAD_BASE`：看 `error.detail.options` 选合法 base，不要猜。
-   - 一个行都不该在没确认语义时乱加。
-5. `saveParams` → 等 `data.savedAt` 新值。
-6. `readParams` 回读并**比对**：
+   - 一行都不该在没确认语义时乱加。
+5. `act({action:'saveParams', args:{}})` → 等 `data.savedAt` 新值。
+6. `window.__ec.params()` 回读并**比对**：
    - `counts.goods >= 1` 且等于你要的条数；你加的行数/比例确实在 `values` 里
    - 关键字段：`salePrice`、`payOrderQuantity`、`refund*Per`（注意是 0–1 小数）、`advertising.roi` 等与输入一致
    - `checks.refundSumMatchesTotal.ok === true`
@@ -102,20 +103,21 @@ readParams → 新方案应为 {empty:true, saved:false}
 
 ```
 browser_navigate → /page/planReport/planReport.html?workspaceId=…&groupId=…&planId=…
-probe → readReport
+boot → window.__ec.report()
 ```
 
 判读前先看：
 
-- `readReport.ok === true`
-- `checks` 五条全部 `ok === true`
-- `emptyMetrics`：例如未配广告时 `adReturnRate/roi/netRoi` 为 null，这是正常的 `--`，不是 0。
-- `metrics.profit` 与 `metrics.revenue`：如果为 null → 缺参数或没有商品行，回参数页补。
+- `report().ok === true`
+- `data.checks` 五条全部 `ok === true`
+- `data.emptyMetrics`：例如未配广告时 `adReturnRate/roi/netRoi` 为 null，这是正常的 `--`，不是 0。
+- `data.metrics.profit` 与 `data.metrics.revenue`：如果为 null → 缺参数或没有商品行，回参数页补。
+- 要明细（`derived`、`tables`）：`window.__ec.report({detail:'full'})` 或 `{tables:true}`。
 
 解读与回复模板见 `workflows/read-report.md`；下一步调优见 `workflows/graphs-tune.md`。
 
 ## 完成标准（退出条件）
 
-1. `readParams.saved === true` 且 `counts` 与预期一致；
-2. `readReport.ok === true` 且五条 `checks` 全 ok；
-3. 回复中只报你从 `readReport` 读到的数字；没确认的输入作为假设明说。
+1. `params().data.saved === true` 且 `counts` 与预期一致；
+2. `report().ok === true` 且五条 `checks` 全 ok；
+3. 回复中只报你从 `report()` 读到的数字；没确认的输入作为假设明说。

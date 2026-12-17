@@ -179,13 +179,18 @@
         }
         // 站点「选中」态有歧义：新建组会带 bg-gradient-to-r，但右侧详情仍停在上一个组。
         // 以详情区标题为准（#active-group-name），它才是方案列表真正所属的组。
-        var activeGroupNameNode = document.getElementById('active-group-name');
-        var activeGroupName = activeGroupNameNode ? activeGroupNameNode.textContent.trim() : '';
-        // 未选中任何组时详情区显示占位标题，此时视为没有激活组
-        if (activeGroupName === '方案组详情') { activeGroupName = ''; }
+        var activeGroupName = '';
         var activeGroupId = null;
-        for (var ag = 0; ag < groups.length; ag++) {
-            if (activeGroupName && groups[ag].name === activeGroupName) { activeGroupId = groups[ag].id; break; }
+        var groupDetailNode = document.getElementById('group-detail');
+        var groupDetailVisible = !!groupDetailNode && window.getComputedStyle(groupDetailNode).display !== 'none';
+        if (groupDetailVisible) {
+            var activeGroupNameNode = document.getElementById('active-group-name');
+            activeGroupName = activeGroupNameNode ? activeGroupNameNode.textContent.trim() : '';
+            // 未选中任何组时详情区显示占位标题，此时视为没有激活组
+            if (activeGroupName === '方案组详情') { activeGroupName = ''; }
+            for (var ag = 0; ag < groups.length; ag++) {
+                if (activeGroupName && groups[ag].name === activeGroupName) { activeGroupId = groups[ag].id; break; }
+            }
         }
         var workspaceLabel = document.getElementById('current-workspace-name');
         return {
@@ -206,7 +211,7 @@
             var sync = function () {
                 var data = readWorkbench();
                 var signature = JSON.stringify([data.groups.map(function (x) { return x.id + '|' + x.name + '|' + x.planCount; }),
-                    data.plans.map(function (x) { return x.id + '|' + x.name; }), data.activeGroupId]);
+                    data.plans.map(function (x) { return x.id + '|' + x.name; }), data.activeGroupId, data.activeGroupName]);
                 if (signature === lastSignature && api.ready) { return; }
                 lastSignature = signature;
                 publish({ data: data });

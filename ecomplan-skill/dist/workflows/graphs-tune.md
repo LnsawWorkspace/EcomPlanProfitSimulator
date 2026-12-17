@@ -18,17 +18,18 @@
 
 ```
 browser_navigate → 图页 URL
-probe.js → page 必须是这 6 个页名之一、ready
-read-graph.js
+boot（装 kit + probe）→ page 必须是这 6 个页名之一、ready
+window.__ec.graph()
 ```
 
-`readGraph.data`：
+`graph().data`（默认 summary）：
 
 - `graphType`：`line` / `heatmap`
-- `graph`：原始序列（`x` + `series[{name,data}]`，或 `x` / `y` / `cells[[x,y,profit]]`）
 - `fingerprint`：本次图数据指纹（重新生成后会变）
 - `scanInputs`：当前页面扫描框的值
 - `analysis`：已经算好的结论
+- `graphSummary`：`type`、`xLength`、`yLength`、`seriesNames`、`cellCount`
+- 要原始序列再调 `window.__ec.graph({detail:'full'})` → `data.graph`（`x` + `series[{name,data}]`，或 `x` / `y` / `cells[[x,y,profit]]`）
 
 ### 折线图分析
 
@@ -50,30 +51,31 @@ read-graph.js
 - `positiveRange` 只是正利润点的轴范围，**不是每一格都盈利**；精确判断用 `positiveCount` 与 `cells`。
 - 不要把热力图当精确的「率」；要精确成本利润率/利润率，用折线图序列。
 
-## 2. 改扫描区间：`scanGraph`
+## 2. 改扫描区间：`scan`
 
-在 `runtime/ops/scan-graph.js` 顶部把 `CONFIG.inputs` 改成要覆盖的值（**只写要改的**），整段传入：
+调用 `window.__ec.scan({ inputs: { … } })`（**只写要改的**）：
 
 ```js
-inputs: { 'roi-graph-start': 1, 'roi-graph-step': 0.1, 'roi-graph-end': 12 }
+() => window.__ec.scan({ inputs: { 'roi-graph-start': 1, 'roi-graph-step': 0.1, 'roi-graph-end': 12 } })
 ```
 
-- 输入框 id 见 `readGraph.scanInputs`。写错 id → `E_UNKNOWN_INPUT`（`detail.available` 列出本页可用 id）。
+- 输入框 id 见 `graph().data.scanInputs`。写错 id → `E_UNKNOWN_INPUT`（`detail.available` 列出本页可用 id）。
 - 安全阀：估算点数 > `maxPoints`(2000) → 拒绝 `E_SCAN_TOO_LARGE`，不会点。
 - 点击后若站点 clamp 越界值，返回 `clamped` + 实际 `effectiveInputs`；**用实际值**。
 - 等的是新 `graphFingerprint` / `publishedAt` 变化，超时 120s → `E_SCAN_TIMEOUT`，看 `toasts`。
-- `CONFIG.inputs` 与当前值相同 → 返回 `unchanged:true`，不点击。
+- `inputs` 与当前值相同 → 返回 `unchanged:true`，不点击。
+- 返回默认同 graph summary；要原始图传 `{detail:'full'}`。
 
 ## 3. 调优闭环
 
-1. `readReport` 找到最痛/最大的成本项（从 `tables.expense` / `costStructureList` 或 DTO）。
+1. `report({detail:'full'})` 找到最痛/最大的成本项（从 `tables.expense` 或页面成本结构/瀑布图）。
 2. 选 1 个杠杆（一次只动一类参数）。
 3. 用对应图找目标刻度：
    - 要 `成本利润率 ≥ X%`：在「成本利润率」序列中找 interpolate 到 `X/100` 的 x 值（注意序列是小数）；
    - 要「不亏」：`analysis.zeroCross[0]`，并建议留 5–10% 余量；
    - 二维组合：`analysis.byX/byY`，再看 `positiveRange`；
-   - 需要更细刻度时：`scanGraph` 缩小 step，再 `readGraph`/看返回的 analysis。
-4. 回参数页：`browser_navigate` → 参数页 URL → `probe` → `fillParams` → `saveParams` → `readParams` 确认 → 报告页 `readReport`。
+   - 需要更细刻度时：`scan` 缩小 step，再看返回的 analysis。
+4. 回参数页：`browser_navigate` → 参数页 URL → boot → `act fillParams` → `act saveParams` → `params()` 确认 → 报告页 boot → `report()`。
 5. 说清楚：改了什么参数（从 X 到 Y）、结果、是否达成目标；对没验证的副作用明说。
 
 注意：

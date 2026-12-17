@@ -1,4 +1,4 @@
-# 全场景单品推演（EcomPlanProfitSimulator）
+﻿# 全场景单品推演（EcomPlanProfitSimulator）
 
 > 电商单品（一个 SKU × 一个场景/渠道）的利润沙盘网站：输入售价、付款单量、三段退款率、推广 ROI、商品/赠品成本、各类支出，输出 17 项指标的利润报告与 6 张敏感性分析图。纯前端 + IndexedDB，无后端、无 HTTP API。
 
@@ -21,7 +21,7 @@
 
 ### 入口
 
-- [SKILL.md](/ecomplan-skill/dist/SKILL.md)：技能主入口（运行约定、路由、ops、错误码）
+- [SKILL.md](/ecomplan-skill/dist/SKILL.md)：技能主入口（装载、路由、`window.__ec` 方法、错误码）
 - [版本记录](/ecomplan-skill/dist/version.md)（当前 2.1.0）
 - [manifest.yaml](/ecomplan-skill/dist/manifest.yaml)：SkillHub 上架信息
 
@@ -38,9 +38,10 @@
 - [fields.md](/ecomplan-skill/dist/references/fields.md)：参数/字段字典与单位
 - [expense-semantics.md](/ecomplan-skill/dist/references/expense-semantics.md)：支出语义判断
 
-### runtime/ops（可直接传给 `browser_evaluate.function` 的完整函数）
+### runtime kit（单文件 `window.__ec`）
 
-`/ecomplan-skill/dist/runtime/ops/`：`probe.js`、`read-state.js`、`read-params.js`、`read-report.js`、`read-graph.js`、`read-summary.js`、`read-compare.js`、`scan-graph.js`、`act.js`
+- [ecomplan.js](/ecomplan-skill/dist/runtime/ecomplan.js)：页面内 `fetch` 装载后得到 `window.__ec.{probe,state,params,report,graph,summary,compare,scan,act}`
+- [api.md](/ecomplan-skill/dist/references/api.md)：装载方式、方法签名、options、返回形状
 
 ## 说明
 

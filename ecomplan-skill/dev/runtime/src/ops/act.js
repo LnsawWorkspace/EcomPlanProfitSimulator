@@ -1,9 +1,6 @@
-// 写操作分发器。只改 CALL.action / CALL.args，然后整段传给 browser_evaluate。
+// 写操作分发器：window.__ec.act({action, args})。
 // 每个动作都会在返回前回读 DOM / __ecomplan，失败时不会假报成功。
-const CALL = {
-  action: 'selectGroup',
-  args: {},
-};
+const CALL = (typeof options !== 'undefined' && options) || {};
 
 const OP = 'act';
 const A = CALL.args || {};

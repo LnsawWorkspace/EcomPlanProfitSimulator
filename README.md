@@ -57,7 +57,7 @@
 - **技能发布版**：[ecomplan-skill/dist/SKILL.md](./ecomplan-skill/dist/SKILL.md)（版本 2.1.0）
   - 流程：`ecomplan-skill/dist/workflows/`
   - 口径：`ecomplan-skill/dist/references/`
-  - 操作脚本：`ecomplan-skill/dist/runtime/ops/`
+- 运行时：`ecomplan-skill/dist/runtime/ecomplan.js`（装到页面后是 `window.__ec`，API 见 `references/api.md`）
 - **技能工程**：`ecomplan-skill/dev/`（工程源码，开发/测试用，不对外做入口）
 - `window.__ecomplan.version` 是站点调试接口的内部编号（当前 2.1.0），**和技能版本是两码事**；说明见 `page/ecomplanDebug.js`
 

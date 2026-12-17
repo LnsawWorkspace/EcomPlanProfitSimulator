@@ -92,7 +92,7 @@
 4. 逐项录支出（见 §8）；百分比支出必须选来源字段；部分订单支出有自己的订单比例与三段退款率。
 5. 保存 → 回读复核（行数/字段）→ 打开报告/图。
 6. 报告先讲三个率（推广回报率 → 成本利润率 → 利润率），再说绝对数与结构。
-7. 要按站点接口执行具体读写：读 `/ecomplan-skill/dist/SKILL.md`（ops 在 `/ecomplan-skill/dist/runtime/ops/`）。不要从 `dev/` 调发布物。
+7. 要按站点接口执行具体读写：读 `/ecomplan-skill/dist/SKILL.md`（单文件 runtime kit：`/ecomplan-skill/dist/runtime/ecomplan.js` → 页面内 `window.__ec`）。不要从 `dev/` 调发布物。
 
 ## 8. 支出怎么归类（简版）
 
@@ -140,7 +140,7 @@
 | 计算模型 | `/ecomplan-skill/dist/references/model.md` |
 | 字段字典 | `/ecomplan-skill/dist/references/fields.md` |
 | 支出语义 | `/ecomplan-skill/dist/references/expense-semantics.md` |
-| 可执行 ops | `/ecomplan-skill/dist/runtime/ops/` |
+| runtime kit | `/ecomplan-skill/dist/runtime/ecomplan.js`（→ `window.__ec`，API 说明 `/ecomplan-skill/dist/references/api.md`） |
 | 版本记录 | `/ecomplan-skill/dist/version.md` |
 | 上架信息 | `/ecomplan-skill/dist/manifest.yaml` |
 

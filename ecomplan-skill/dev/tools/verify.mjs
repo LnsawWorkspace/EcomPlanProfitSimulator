@@ -18,7 +18,7 @@ function check(name, cond, detail = '') {
 console.log('== static ==');
 const pkg = JSON.parse(read('package.json'));
 const contract = JSON.parse(read('contract/site.json'));
-const manifest = JSON.parse(read('runtime/ops/manifest.json'));
+const manifest = JSON.parse(read('runtime/manifest.json'));
 const skill = read('SKILL.md');
 check('version: package 2.1.0', pkg.version === '2.1.0');
 const fmVersion = (skill.match(/^version:\s*"([^"]+)"/m) || [])[1];
@@ -35,25 +35,35 @@ check('core has all tax ids', contract.reportTaxMetrics.every((m) => core.includ
 check('core has all derived ids', contract.reportDerived.every((m) => core.includes("'" + m.id + "'")));
 check('core has all table ids', contract.reportTables.every((m) => core.includes("'" + m.tableId + "'") && core.includes("'" + m.tbodyId + "'")));
 
-const ops = ['probe', 'read-state', 'read-params', 'read-report', 'read-graph', 'read-summary', 'read-compare', 'scan-graph', 'act'];
-for (const name of ops) {
-  const rel = `runtime/ops/${name}.js`;
-  check('built op exists ' + name, existsSync(join(ROOT, rel)));
-  check('source op exists ' + name, existsSync(join(ROOT, `runtime/src/ops/${name}.js`)));
-  if (!existsSync(join(ROOT, rel))) continue;
-  const src = read(rel);
-  let parsed = true;
-  try { new Function('return (' + src + ');'); } catch (e) { parsed = false; failures.push('parse ' + name + ': ' + e.message); }
-  check('op parses ' + name, parsed);
-  check('built op header ' + name, src.startsWith('// op: ') && !src.split(/\r?\n/)[0].includes('2.1.0'));
-  if (name !== 'probe') {
-    check('no version constant in ' + name, !/INTERFACE_VERSION|KIT_VERSION/.test(src));
-  }
-  const actual = createHash('sha256').update(src).digest('hex');
-  check('manifest hash ' + name, manifest.ops[name] === actual);
-  check('manifest has all ops', Object.keys(manifest.ops).length === ops.length, String(Object.keys(manifest.ops).length));
+const api = ['probe', 'state', 'params', 'report', 'graph', 'summary', 'compare', 'scan', 'act'];
+const sourceOps = ['probe.js', 'read-state.js', 'read-params.js', 'read-report.js', 'read-graph.js', 'read-summary.js', 'read-compare.js', 'scan-graph.js', 'act.js'];
+check('built kit exists runtime/ecomplan.js', existsSync(join(ROOT, 'runtime/ecomplan.js')));
+check('old runtime/ops removed', !existsSync(join(ROOT, 'runtime/ops')));
+const bundle = read('runtime/ecomplan.js');
+let bundleParsed = true;
+try { new Function(bundle); } catch (e) { bundleParsed = false; failures.push('parse bundle: ' + e.message); }
+check('runtime kit parses', bundleParsed);
+check('manifest sha256', manifest.sha256 === createHash('sha256').update(bundle).digest('hex'));
+check('manifest bytes', manifest.bytes === Buffer.byteLength(bundle, 'utf8'));
+check('manifest api list', JSON.stringify(manifest.api) === JSON.stringify(api));
+{
+  const fakeWindow = {};
+  new Function('window', bundle)(fakeWindow);
+  check('window.__ec exposes 9 functions', !!fakeWindow.__ec && api.every((k) => typeof fakeWindow.__ec[k] === 'function'), Object.keys(fakeWindow.__ec || {}).join(','));
 }
-check('manifest kitVersion 2.1.0', manifest.kitVersion === '2.1.0');
+check('shared __analyzeLine exists once', (bundle.match(/function __analyzeLine\(/g) || []).length === 1, String((bundle.match(/function __analyzeLine\(/g) || []).length));
+check('shared __analyzeHeatmap exists once', (bundle.match(/function __analyzeHeatmap\(/g) || []).length === 1);
+check('9 op wrappers in bundle', (bundle.match(/^  async function __op_/gm) || []).length === 9, String((bundle.match(/^  async function __op_/gm) || []).length));
+for (const name of sourceOps) {
+  check('source op exists ' + name, existsSync(join(ROOT, 'runtime/src/ops', name)));
+  if (name !== 'probe.js') {
+    const s = read('runtime/src/ops/' + name);
+    check('no version constant in source ' + name, !/INTERFACE_VERSION|KIT_VERSION|2\.1\.0/.test(s));
+  }
+}
+check('only probe source carries interface number', read('runtime/src/ops/probe.js').includes("const INTERFACE_VERSION = '2.1.0'"));
+check('runtime bundle has no build/test docs', !/tools\/build\.mjs|Node tests|AUTO-GENERATED|skill version/i.test(bundle));
+check('runtime bundle top line has no version', !bundle.split(/\r?\n/)[0].includes('2.1.0'));
 check('SKILL mentions 17 指标 (not 18)', /17 个主指标/.test(skill) && !/18 个指标/.test(skill));
 check('CHANGELOG has 2.1.0', existsSync(join(ROOT, 'CHANGELOG.md')) && read('CHANGELOG.md').includes('## 2.1.0'));
 for (const rel of ['tests/live-last.json', 'tests/live-write-last.json']) {
@@ -64,16 +74,14 @@ for (const rel of ['tests/live-last.json', 'tests/live-write-last.json']) {
   } catch (e) { check('live result parses: ' + rel, false, e.message); }
 }
 
-for (const rel of ['workflows/build-plan.md', 'workflows/read-report.md', 'workflows/graphs-tune.md', 'workflows/summary-compare.md', 'references/model.md', 'references/fields.md', 'references/expense-semantics.md', 'contract/site.json']) {
+for (const rel of ['workflows/build-plan.md', 'workflows/read-report.md', 'workflows/graphs-tune.md', 'workflows/summary-compare.md', 'references/model.md', 'references/fields.md', 'references/expense-semantics.md', 'references/api.md', 'contract/site.json']) {
   check('doc exists ' + rel, existsSync(join(ROOT, rel)));
 }
 for (const m of skill.matchAll(/`((?:workflows|references)\/[^`]+\.md)`/g)) {
   check('SKILL link exists ' + m[1], existsSync(join(ROOT, m[1])));
 }
-for (const m of skill.matchAll(/`(runtime\/ops\/[^`]+\.js)`/g)) {
-  check('SKILL op link exists ' + m[1], existsSync(join(ROOT, m[1])));
-}
-check('no accidental todo markers in ops', !/TODO|FIXME/.test(ops.map((n) => read(`runtime/ops/${n}.js`)).join('\n')));
+check('SKILL references runtime kit', skill.includes('runtime/ecomplan.js'));
+check('no accidental todo markers in ops', !/TODO|FIXME/.test(sourceOps.map((n) => read('runtime/src/ops/' + n)).join('\n')));
 
 console.log('== unit: pure analysis ==');
 const analysis = new Function(read('runtime/src/analysis.js') + '\nreturn { __analyzeLine, __analyzeHeatmap };')();

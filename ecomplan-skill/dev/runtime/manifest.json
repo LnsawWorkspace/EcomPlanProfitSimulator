@@ -1,0 +1,17 @@
+{
+  "generatedBy": "tools/build.mjs",
+  "file": "ecomplan.js",
+  "bytes": 64071,
+  "sha256": "5f13455eaaa4af19b6e499714bdc5a063887d7f308ddfb42cc24c9da1089f739",
+  "api": [
+    "probe",
+    "state",
+    "params",
+    "report",
+    "graph",
+    "summary",
+    "compare",
+    "scan",
+    "act"
+  ]
+}

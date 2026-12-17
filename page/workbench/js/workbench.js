@@ -638,6 +638,11 @@ class Workbench {
 			this.#elements.groupDetail.style.display = 'none';
 			document.getElementById('workbench-empty')?.classList.remove('u-hidden');
 		}
+		// 清掉隐藏区里的旧组信息：只做 display:none 时，读 DOM 的调试接口仍会读到旧组名。
+		if (this.#elements.activeGroupName) this.#elements.activeGroupName.textContent = '方案组详情';
+		if (this.#elements.activeGroupUpdatedAt) this.#elements.activeGroupUpdatedAt.textContent = '';
+		if (this.#elements.activeGroupPlanCount) this.#elements.activeGroupPlanCount.textContent = '0';
+		if (this.#elements.activeGroupDescription) this.#elements.activeGroupDescription.textContent = '暂无描述';
 	}
 }
 

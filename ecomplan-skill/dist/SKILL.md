@@ -11,38 +11,63 @@ license: MIT
 # ecomplan-skill v2.1 · 全场景单品推演
 
 站点：`https://ecomplanprofitsimulator.lnsaw.com`（首页 `https://www.lnsaw.com`）。
-本技能是一个**可运行、可验证的操作契约**，不是文章：读写都走 `runtime/ops/` 的确定性操作，结果统一成 JSON，再由少量流程规则驱动。
+本技能的核心是一个**页面内共享内核** `window.__ec`（文件 `runtime/ecomplan.js`）：读写都是确定性操作，结果统一 JSON，再由少量流程规则驱动。
 
-## 0. 运行约定
+## 0. 加载与调用（每个新页面先做一次）
 
-- 用 **Playwright MCP**（`browser_navigate` / `browser_evaluate` / `browser_tabs`）。CUA 只做视觉核验或 DOM 点击失败时的兜底，**永远不用截图里的数字当最终读数**。
-- 每次进入一个新页面，先跑 `runtime/ops/probe.js`。要求 `ok === true`、`data.status === 'ready'`、`data.interfaceOk === true`。不满足就停下按 §5 处理，不要靠猜继续。
-- `runtime/ops/` 下每个文件都是**完整的 async 函数表达式**：把文件全文作为 `browser_evaluate.function` 传入。不要只粘函数体。
-- 每个操作的返回统一为：
+浏览器导航会清掉页面上的 `window`，所以**每进入一个新页面，先装一次 kit 并立刻跑 `probe`**。在站点内的页面上，用 `browser_evaluate.function`：
+
+```js
+async () => {
+  const src = await (await fetch('/ecomplan-skill/dist/runtime/ecomplan.js', { cache: 'no-store' })).text();
+  (0, eval)(src);                      // 定义 window.__ec
+  return await window.__ec.probe();    // 必须 status=ready + interfaceOk=true
+}
+```
+
+- 路径是**同源相对地址**：页面必须已经在 `ecomplanprofitsimulator.lnsaw.com`。不要用本地文件路径，也不要为了搬运起本地 HTTP 服务。
+- 装上后，同一页后续调用都是短函数：
+
+```js
+() => window.__ec.state()
+() => window.__ec.params()
+() => window.__ec.report()
+() => window.__ec.report({ fields: ['profit', 'revenue', 'costProfitRate'] })
+() => window.__ec.report({ detail: 'full' })
+() => window.__ec.graph()
+() => window.__ec.graph({ detail: 'full' })
+() => window.__ec.scan({ inputs: { 'roi-graph-end': 5.5 } })
+() => window.__ec.act({ action: 'fillParams', args: { fields: { salePrice: 100 } } })
+```
+
+- `browser_run_code_unsafe` 也可以：`page.evaluate(async () => { /* 上面同一段 */ })`。完整示例见 `references/api.md`。
+- 如果某个 harness 不能同源 fetch：把 `runtime/ecomplan.js` 全文作为脚本注入当前页面（页面内会得到 `window.__ec`），再调方法。**不要改 kit 源码**。
+- 每次进入新页面后，`probe` 要求：`ok === true`、`data.status === 'ready'`、`data.interfaceOk === true`。不满足先停下按 §6 处理，不要靠猜继续。
+- 每个方法返回统一为：
   - 成功：`{ok:true, op, at, data}`
   - 失败：`{ok:false, op, at, error:{code, message, detail}}`
   - **`ok:false` 就停**；按 `error.code` 处理，不要带着疑问继续。
-- `runtime/ops/act.js` 是写操作分发器：改文件顶部的 `CALL = {action, args}`（只改这一块），再整段传入。
 - 不直接改 IndexedDB，不用 DOM 注入伪造状态；写操作走真实控件。
-- 写之后必须**回读**（`readParams` → 比较关键字段）。toast 只能当辅助证据。
+- 写之后必须**回读**（`params()` → 比较关键字段）。toast 只能当辅助证据。
 - 不编参数：没给的成本、税率、回收率、退款率，先问用户或标为假设；`--` / `null` 不是 0。
 - 删除是不可逆操作：先复述要删哪个（名称 + 方案数），拿到用户明确同意后才执行，并把原样名称填进 `args.confirmName`。
+- 用 **Playwright MCP** 浏览器工具（`browser_navigate` / `browser_evaluate` / `browser_tabs`）；CUA 只做视觉核验或 DOM 点击失败时的兜底，**永远不用截图里的数字当最终读数**。
 
 ## 1. 单位：三套写法别混
 
 | 读到的位置 | 百分比怎么表示 | 例子 |
 |---|---|---|
-| `readReport` 的 `metrics` / `tax`（报告 DOM） | 百分数点 | `-20.15` 就是 -20.15% |
-| `readParams` 的 `values`、`readSummary.rates`、`readCompare.plans` | 小数 | `0.1352` 就是 13.52% |
-| `readGraph` 的 `graph.series` | 小数 | `0.0529` 就是 5.29% |
+| `report` 的 `metrics` / `tax`（报告 DOM） | 百分数点 | `-20.15` 就是 -20.15% |
+| `params` 的 `values`、`summary.rates`、`compare.plans` | 小数 | `0.1352` 就是 13.52% |
+| `graph` 的 `analysis` 里率（以及 `detail:'full'` 的 series） | 小数 | `0.0529` 就是 5.29% |
 
 | 写入位置 | 传什么 | 例子 |
 |---|---|---|
 | `fillParams` 的退款率/税率、`addGoods` 的 inputRate/outputRate | 百分数点 | 填 13 表示 13% |
 | `addExpense` 的 percent / orderPer / 退款率 | 百分数点 | 填 8 表示 8% |
-| `readParams` 读回来的 `inputRate` | 小数 | 0.13 = 13% |
+| `params` 读回来的 `inputRate` | 小数 | 0.13 = 13% |
 
-金额单位统一是元。`readReport` 中 `null` 表示页面显示 `--`（例如没配广告时的 ROI）——不能说成 0。
+金额单位统一是元。`report` 中 `null` 表示页面显示 `--`（例如没配广告时的 ROI）——不能说成 0。
 
 ## 2. 路由
 
@@ -53,39 +78,40 @@ license: MIT
 | 「ROI 多少不亏」「保本点在哪」「成本利润率调到 20%」 | `workflows/graphs-tune.md` |
 | 「看看分析图」「扫一下售价×单量」 | `workflows/graphs-tune.md` |
 | 「把勾选的几个方案汇总」「方案对比」 | `workflows/summary-compare.md` |
-| 「新建/删 方案组、方案」 | 本文件 §5 的 `act.js`（`createGroup` / `createPlan` / `delete*`） |
+| 「新建/删 方案组、方案」 | 本文件 §5 的 `__ec.act(...)`（`createGroup` / `createPlan` / `delete*`） |
 | 「数据空间管理、方案改名/复制」 | **v2.1.0 未自动化**：只能手工按页面 UI 做，或告诉用户暂不支持；不要假装调用成功 |
 | 「有笔费用不知道怎么填」「算哪类支出」 | `references/expense-semantics.md` |
 | 「为什么利润是这个数」「公式怎么算的」 | `references/model.md` |
 
 前置判断：流程「读报告 / 看分析图 / 调优」必须先有已保存的方案和报告；用户只给一句需求时，先判断是新建/补参数（`build-plan.md`）还是已有方案。
+返回字段与调用示例速查：`references/api.md`。
 
 ## 3. 状态机（高层）
 
 ```
 SITE_ENTRY
-  └─ probe → workbench → readState → {workspaceId, groups[], activeGroupId, plans[]}
+  └─ boot+probe → workbench → state → {workspaceId, groups[], activeGroupId, plans[]}
        ├─ 没有组 → act createGroup
        ├─ 没有方案 → act selectGroup → act createPlan
        └─ 有方案 → 拼 URL 进入 planParams / planReport
 
 PLAN_PARAMS
-  └─ probe → readParams (empty | saved)
-       → fillParams / addGoods / addGift / addExpense
-       → act saveParams → readParams 回读比对
+  └─ boot+probe → params (empty | saved)
+       → act fillParams / addGoods / addGift / addExpense
+       → act saveParams → params 回读比对
        → 拼 URL 进入 planReport
 
 PLAN_REPORT
-  └─ probe → readReport → checks 全部 ok？→ 解读 / 决定是否调优
-       → 看图：拼图页 URL → probe → readGraph
-       → 调参：scanGraph（可选）→ 回 PLAN_PARAMS → 保存 → 重新 readReport
+  └─ boot+probe → report → checks 全部 ok？→ 解读 / 决定是否调优
+       → 看图：拼图页 URL → boot+probe → graph
+       → 调参：scan（可选）→ 回 PLAN_PARAMS → 保存 → 重新 report
 ```
 
 状态规则：
 
 - **在任何页面停下来之前，先确认当前页的 `probe.page` 与预期相同**；`E_PAGE_MISMATCH` 表示走错页。
-- 页面 URL 的三个 id 用当前 `readState` 的 `workspaceId`、`groupId`、`planId` 拼；不要复用上一版方案的 id。
-- 写操作失败（`E_WRITE_FAILED` / `E_SAVE_FAILED`）或 `readParams` 回读与输入不一致 → 不继续、不换口径糊过去；把 `error.detail` 里的 `toasts` / 实际值告诉用户。
+- 页面 URL 的三个 id 用当前 `state` 的 `workspaceId`、`groupId`、`planId` 拼；不要复用上一版方案的 id。
+- 写操作失败（`E_WRITE_FAILED` / `E_SAVE_FAILED`）或 `params` 回读与输入不一致 → 不继续、不换口径糊过去；把 `error.detail` 里的 `toasts` / 实际值告诉用户。
 
 ## 4. 页面 URL
 
@@ -100,21 +126,32 @@ PLAN_REPORT
 
 `<Kind>`：`RoiGraph`、`SaleGraph`、`VolumeGraph`、`SaleVolumeGraph`、`RoiSaleGraph`、`RoiVolumeGraph`。
 
-## 5. ops 清单
+## 5. `window.__ec` 方法
 
 ### 只读
 
-| 文件 | 页面 | 返回什么 |
+| 方法 | 页面 | 返回什么 |
 |---|---|---|
-| `runtime/ops/probe.js` | 任意 | interfaceVersion / page / ready / error / data 简表 / graph 简表 |
-| `runtime/ops/read-state.js` | 工作台 | workspaceId、workspaces、groups、activeGroupId、plans、urlTemplates |
-| `runtime/ops/read-params.js` | 参数页 | `empty` 或 `values{sale,refund,goods,gift,expensePerOrder,expenseMNPerOrder,expenseFixed,advertising}` + counts + checks |
-| `runtime/ops/read-report.js` | 报告页 | 17 主指标、8 税务指标、7 derived、3 张明细表、5 条恒等式 checks |
-| `runtime/ops/read-graph.js` | 6 张图 | graph 原始数据 + analysis（过零点、盈利区间、极值、切片最优） |
-| `runtime/ops/read-summary.js` | 汇总页 | totals / rates / costStructure / waterfall / details / plans + checks |
-| `runtime/ops/read-compare.js` | 对比页 | baselineId / order / plans / skippedCount |
+| `probe()` | 任意 | interfaceVersion / page / ready / error / data 简表 / graph 简表 / interfaceOk |
+| `state()` | 工作台 | workspaceId、workspaces、groups、activeGroupId、plans、urlTemplates |
+| `params()` | 参数页 | `empty` 或 `values{sale,refund,goods,gift,expensePerOrder,expenseMNPerOrder,expenseFixed,advertising}` + counts + checks |
+| `report(options?)` | 报告页 | 默认 **summary**：17 主指标 + tax 数字 + checks + emptyMetrics；不含 tables/derived |
+| `graph(options?)` | 6 张图 | 默认 **summary**：analysis（过零点、盈利区间、极值、切片最优）+ graphSummary；不含原始 graph |
+| `summary()` | 汇总页 | totals / rates / costStructure / waterfall / details / plans + checks |
+| `compare()` | 对比页 | baselineId / order / plans / skippedCount |
 
-### 写操作（`act.js` 的 `CALL.action`）
+`report(options)` 的 options：
+
+- 不传 / `{detail:'summary'}`：只要 17 个指标（每个含 value/text/id/name/unit）、tax 的 8 个数字、checks、emptyMetrics、profitState。
+- `{detail:'full'}` 或 `{tables:true}`：额外给 `tax` 完整对象、`derived`、`tables`（商品/赠品/运营成本）。
+- `{fields:['profit','revenue','costProfitRate']}`：只保留这些指标（可与其他 options 同用；未知 key → `E_UNKNOWN_FIELD`）。
+
+`graph(options)` 的 options：
+
+- 默认：`analysis` + `graphSummary{type,xLength,yLength,seriesNames,cellCount}`（**不含** 91 点/360 格的原始数组）。
+- `{detail:'full'}`：额外给 `graph`（完整 `x/series` 或 `x/y/cells`）。
+
+### 写操作：`window.__ec.act({action, args})`
 
 | action | args | 说明 |
 |---|---|---|
@@ -128,20 +165,29 @@ PLAN_REPORT
 | `addGoods` | `{rowIndex?,name,quantity,costIncTax,costExcTax,inputRate,outputRate,fairValue,purchaseAmount,purchaseQuantity,refundBefRec,refundIngRec,refundAftRec}` | 走弹窗；`rowIndex` 为 DOM 行序（0 起） |
 | `addGift` | 同上 + `subjectType`（`销售费用` / `视同销售`） | 同上 |
 | `addExpense` | `{group:'perOrder'|'mnPerOrder'|'fixed', rowIndex?, name, type:'money'|'percent', money|percent, inputRate, base, withTax, orderPer, refundBefPer/IngPer/AftPer, refundBefRec/IngRec/AftRec}` | 百分比必须给 `base`；`mnPerOrder` 必须给 `orderPer` |
-| `saveParams` | `{}` | 点击保存并等新的 `publishedAt`；之后必须再跑 readParams |
+| `saveParams` | `{}` | 点击保存并等新的 `publishedAt`；之后必须再跑 params |
 
 `fillParams` 直接接受 UI 的 id 也可以（例如 `sale_price`）。`saleMethod` 只接受 `cost` / `fair`。
+
+### `scan(options)`
+
+`window.__ec.scan({ inputs: { 'roi-graph-end': 5.5 }, detail?: 'summary'|'full', maxPoints?: 2000, timeoutMs?: 120000 })`
+
+- `inputs` 只写要改的扫描框；与当前一致 → `unchanged:true`，不点击。
+- 自动算点数，>2000 拒绝 `E_SCAN_TOO_LARGE`；点击后回读 `effectiveInputs` 和 `clamped`。
+- 返回与 `graph()` 相同的 summary/full 视图（默认不带原始 graph）。
+- 扫描是沙盒，不落库；要落库回参数页改并 `saveParams`。
 
 ## 6. 错误码（看到就按这个走）
 
 | code | 含义 | 处理 |
 |---|---|---|
 | `E_NOT_SITE` | 该页没有 `window.__ecomplan` | 导航回站点页；不要对它读数字 |
-| `E_PAGE_MISMATCH` | 当前页不是该操作需要的页 | 用 §4 的正确 URL 重新导航 + probe |
+| `E_PAGE_MISMATCH` | 当前页不是该操作需要的页 | 用 §4 的正确 URL 重新导航 + boot/probe |
 | `E_NOT_READY` | 等 `__ecomplan.ready` 超时 | 再等/重载；仍不行读 `probe` 的 `error` 回报 |
 | `E_SITE_ERROR` | 页面 `__ecomplan.error` 有值 | 把 siteError 原文报给用户；常是方案/参数不存在或初始化失败 |
-| `E_CONTRACT_DRIFT` | 页面缺契约字段/元素 | **停下**：站点已更新，先修契约与 ops，不要猜 |
-| `E_UNKNOWN_FIELD` / `E_ARGS` | 参数名/参数值不对 | 对照本文件§5和 references/fields.md 重试 |
+| `E_CONTRACT_DRIFT` | 页面缺契约字段/元素 | **停下**：站点已更新，先修契约与 runtime，不要猜 |
+| `E_UNKNOWN_FIELD` / `E_ARGS` | 参数名/参数值不对 | 对照 §5 和 references/api.md、fields.md 重试 |
 | `E_MODAL_NOT_OPEN` | 点击后弹窗没出现 | 先 `closeDialogs` 再重试一次；仍不行报 `toasts` |
 | `E_WRITE_FAILED` | 写后回读不成立 | 看 detail 的 `toasts`/计数；不要重放多次 |
 | `E_SAVE_FAILED` | 保存后没有新 publish | 看 toasts（多为校验未通过），修输入后重试一次 |
@@ -156,7 +202,7 @@ PLAN_REPORT
 - 「广告费」是**有效成本**，不是投放总额；单广告费 = 售价 ÷ ROI ÷ (1+推广税率)，不是 GMV÷ROI。
 - 退款损失按三段（售前/售中/售后）分别算，单量损失各自向上取整；**只给一个总退款率时，全部记到售后并说明**，不要三段填同一个数。
 - 站点的 15% / 30% 调增只是**两个展示金额**，不代表适用税率；不要替用户选。
-- 完整性：没有商品行 / 售价 / 单量，报告会大面积为 `--`。看 `readReport.emptyMetrics`。
+- 完整性：没有商品行 / 售价 / 单量，报告会大面积为 `--`。看 `report().data.emptyMetrics`。
 - 详细公式：`references/model.md`；字段字典：`references/fields.md`；支出语义：`references/expense-semantics.md`。
 
 ## 8. 给结果的格式
@@ -164,8 +210,8 @@ PLAN_REPORT
 先给结论，再给证据，最后给风险：
 
 1. 一句话结论（赚/亏、金额、率）
-2. 关键数字（来自 `readReport`，注明单位）
+2. 关键数字（来自 `report`，注明单位）
 3. 依据的 checks / 假设（`emptyMetrics`、未确认的输入）
 4. 如果要调优：给出「改哪个参数 → 从多少到多少 → 预计结果」并说明未验证部分
 
-不要把 `readReport` 的 17 个主指标全部念一遍；只讲和用户问题有关的。
+不要把 `report` 的 17 个主指标全部念一遍；只讲和用户问题有关的。
