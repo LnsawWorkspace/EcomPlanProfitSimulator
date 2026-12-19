@@ -1,4 +1,4 @@
-﻿---
+---
 name: ecomplan-skill
 version: "2.1.0"
 slug: ecomplan-profit-simulator

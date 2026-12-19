@@ -1,4 +1,4 @@
-﻿# 全场景单品推演（EcomPlanProfitSimulator）
+# 全场景单品推演（EcomPlanProfitSimulator）
 
 > 电商单品（一个 SKU × 一个场景/渠道）的利润沙盘网站：输入售价、付款单量、三段退款率、推广 ROI、商品/赠品成本、各类支出，输出 17 项指标的利润报告与 6 张敏感性分析图。纯前端 + IndexedDB，无后端、无 HTTP API。
 
